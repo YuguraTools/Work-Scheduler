@@ -44,7 +44,9 @@ section{padding:14px}
 .hl.major{border-top:2.5px solid var(--blue)}
 .blk{position:absolute;background:#fff;border:2px solid #111;overflow:hidden;cursor:grab;touch-action:none;display:flex;flex-direction:column}
 .blk.grey{background:#ffe4ba}
-.blk.grey.rechg{background:#cfeafb} /* 再変更：薄い水色（白黒印刷ではほぼ同じ濃さ） */ /* 薄いオレンジ：白黒印刷で従来のグレー(#e9e9e9)とほぼ同じ濃さ */
+.blk .udot{position:absolute;top:1px;right:1px;width:12px;height:12px;border-radius:50%;background:#e5251b;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.35);pointer-events:none;z-index:5}
+@media print{.udot{display:none}}
+/* 薄いオレンジ：白黒印刷で従来のグレー(#e9e9e9)とほぼ同じ濃さ */
 .blk.clash{outline:3px solid #e33;outline-offset:-1px}
 .blk.dragging{opacity:.85;cursor:grabbing;z-index:10;box-shadow:0 4px 12px rgba(0,0,0,.3)}
 .blk .t{font-weight:900;font-size:18px;text-align:center;padding-top:3px;flex:none}
@@ -221,7 +223,7 @@ body.ro .ro-badge{display:inline-block}
         <div class="colorLegend">
           <div class="lg-title">コマの色</div>
           <div class="lg-row"><span class="lg-sw" style="background:#ffe4ba"></span><div><b>オレンジ</b><br>日時を変えたコマ（自動）</div></div>
-          <div class="lg-row"><span class="lg-sw" style="background:#cfeafb"></span><div><b>水色</b><br>もう一度変えたコマ（自動）</div></div>
+          <div class="lg-row"><span class="lg-sw" style="background:#e5251b;border-radius:50%"></span><div><b>赤い丸</b><br>お知らせが未印刷</div></div>
           <div class="lg-note">🖨 どちらも「お知らせ印刷」に載ります</div>
         </div></div></div>
     </div>
@@ -586,8 +588,9 @@ function gridHTML(d){
     bl+=`<div class="ghost" data-id="${l.id}" style="left:${o.lane*LANEW+(LANEW<100?10:20)}px;top:${(o.start-from)*PPM}px;width:${LANEW-(LANEW<100?6:12)}px;height:${o.dur*PPM}px"><b>${esc(l.student)}</b>お休み・振替済み<br>→ ${dShort(l.date)}<br>${t24(l.start)}〜</div>`;
   });
   day.forEach(l=>{
-    bl+=`<div class="blk ${isGrey(l)?"grey":""} ${l.rechg&&isGrey(l)?"rechg":""} ${clash.has(l.id)?"clash":""} ${clip&&clip.mode==="cut"&&clip.id===l.id?"cutting":""}" data-id="${l.id}" style="left:${l.lane*LANEW+(LANEW<100?10:20)}px;top:${(l.start-from)*PPM}px;width:${LANEW-(LANEW<100?6:12)}px;height:${l.dur*PPM}px">
+    bl+=`<div class="blk ${isGrey(l)?"grey":""} ${clash.has(l.id)?"clash":""} ${clip&&clip.mode==="cut"&&clip.id===l.id?"cutting":""}" data-id="${l.id}" style="left:${l.lane*LANEW+(LANEW<100?10:20)}px;top:${(l.start-from)*PPM}px;width:${LANEW-(LANEW<100?6:12)}px;height:${l.dur*PPM}px">
       ${blkInner(l)}
+      ${isGrey(l)&&!l.printed&&!l.noNotice?'<span class="udot"></span>':""}
       ${l.off?'<span class="off">お休み</span>':""}
       ${l.absent?'<div class="abs"></div>':""}
       <div class="rz"></div></div>`;
@@ -805,7 +808,6 @@ grid.addEventListener("contextmenu",e=>{
       {label:"✂ 切り取り（振替する）",fn:()=>setClip("cut",l)},
       {label:"📄 コピー（追加授業）",fn:()=>setClip("copy",l)},
       {label:'<span style="display:inline-block;width:12px;height:12px;background:#ffe4ba;border:1px solid #999;vertical-align:-1px"></span> オレンジにする',fn:()=>{ if(!isGrey(l)) l.mark=true; l.rechg=false; l.first={date:l.date,start:l.start,dur:l.dur}; save(); renderShift(); }},
-      {label:'<span style="display:inline-block;width:12px;height:12px;background:#cfeafb;border:1px solid #999;vertical-align:-1px"></span> 水色にする',fn:()=>{ if(!isGrey(l)) l.mark=true; l.rechg=true; save(); renderShift(); }},
       {label:'<span style="display:inline-block;width:12px;height:12px;background:#fff;border:1px solid #999;vertical-align:-1px"></span> 変更なしにする（白・お知らせから外す）',fn:()=>{ if(l.furikae&&l.orig) l.ghost={...l.orig}; Object.assign(l,{mark:false,orig:null,rechg:false,first:null,copied:false,addl:false,furikae:false,off:false,lines:null,printed:null}); save(); renderShift(); }},
     ]);
     return;
@@ -1197,7 +1199,7 @@ async function dayCanvas(d){
   });
   S.lessons.filter(l=>l.date===d).forEach(l=>{
     const bx=m+aw+l.lane*lw+lw*0.08, by=top+(l.start-from)*ppm, bw=lw*0.84, bh=l.dur*ppm;
-    c.fillStyle=isGrey(l)?(l.rechg?"#cfeafb":"#ffe4ba"):"#fff"; c.fillRect(bx,by,bw,bh);
+    c.fillStyle=isGrey(l)?"#ffe4ba":"#fff"; c.fillRect(bx,by,bw,bh);
     c.strokeStyle="#111"; c.lineWidth=5; c.strokeRect(bx,by,bw,bh);
     c.fillStyle="#111"; c.font=`900 ${tf}px ${NFONT}`; c.textAlign="center"; c.fillText(l.teacher||"",bx+bw/2,by+tf*1.15); c.textAlign="left";
     c.font=`${vf}px ${MFONT}`; c.textAlign="center";
