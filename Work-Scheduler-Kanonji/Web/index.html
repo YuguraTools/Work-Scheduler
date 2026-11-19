@@ -34,6 +34,7 @@ section{padding:14px}
 .title .big{font-size:64px;margin-left:6px}
 .title .mid{font-size:40px;margin-left:8px;margin-right:6px}
 .nav{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.datebox{display:flex;flex-direction:column;align-items:stretch;gap:4px}
 .hint{font-size:13px;color:#555;margin:10px 0 4px}
 .grid{display:flex;margin-top:18px;user-select:none}
 .axis{position:relative;width:76px;flex:none}
@@ -169,7 +170,6 @@ body.ro .ro-badge{display:inline-block}
 .cal .d.sel .n{color:#e6f6ff}
 .cal .d .dot{position:absolute;right:5px;top:6px;width:8px;height:8px;border-radius:50%;background:#f39a1f}
 .cal .d .hol{position:absolute;left:3px;bottom:2px;font-size:10px;color:#fff;background:#e33;border-radius:3px;padding:0 3px}
-.cal .d .ex{position:absolute;left:3px;bottom:2px;font-size:10px;color:#fff;background:#e88a00;border-radius:3px;padding:0 3px}
 .colorLegend{background:#fff;border:1px solid #dde3ea;border-radius:10px;padding:12px 14px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
 .lg-title{font-weight:700;font-size:15px;margin-bottom:8px}
 .lg-row{display:flex;align-items:center;gap:12px;font-size:14px;line-height:1.4;margin-bottom:8px}
@@ -201,18 +201,14 @@ body.ro .ro-badge{display:inline-block}
         <div class="title" id="titleBox"></div>
         <div class="nav">
           <button id="prev">◀<span class="pc"> 前の授業日</span></button>
-          <input type="date" id="datePick">
+          <div class="datebox"><input type="date" id="datePick"><button id="today">今日</button></div>
           <button id="next"><span class="pc">次の授業日 </span>▶</button>
           <button id="toolToggle" class="sp">☰ 操作</button>
-          <button id="today">今日</button>
-          <button class="ed tl" id="addExtra">＋ 臨時授業日</button>
-          <button id="delExtra" class="danger ed" hidden>臨時授業日をやめる</button>
           <span class="ed tl" style="margin-left:8px">表示 <select id="fromH"></select>〜<select id="toH"></select></span>
         </div>
       </div>
       <div class="nav tl" style="margin-top:10px">
         <button class="ed" id="addBtn" class="primary">＋ コマ追加</button>
-        <button class="ed" id="applyReg">レギュラーを反映</button>
         <button class="ed" id="saveReg">この日をレギュラーに登録</button>
         <button class="ed" id="copyFrom">他の日からコピー</button>
         <button class="ed" id="holiday" class="danger">この日をお休み</button>
@@ -285,15 +281,6 @@ body.ro .ro-badge{display:inline-block}
     <div><button id="dCancel">キャンセル</button><button id="dOk" class="primary">保存</button></div>
   </div>
   <datalist id="teacherList"></datalist><datalist id="schoolList"></datalist>
-</dialog>
-
-<dialog id="extraDlg">
-  <h3>臨時授業日を追加</h3>
-  <p class="note">授業日（月〜土）以外に授業をする日を追加します。追加した日は「前の授業日／次の授業日」で行き来できます。</p>
-  <div class="form"><label>日付</label><input type="date" id="eDate">
-    <label>コマ</label><div><label><input type="radio" name="eMode" value="empty" checked> 空のまま</label><br>
-      <label><input type="radio" name="eMode" value="copy"> 他の日からコピーする（次の画面で選びます）</label></div></div>
-  <div class="dlgbtns"><div></div><div><button id="eCancel">キャンセル</button><button id="eOk" class="primary">追加する</button></div></div>
 </dialog>
 
 <dialog id="copyDlg">
@@ -679,9 +666,9 @@ function renderCal(){
     if(!cnt[ds]&&!S.filled[ds]&&!S.holidays[ds]&&isWork(ds)&&ds>((S.regularSince||{})[w]||today)){ const reg=S.regular[w]; if(reg&&reg.length) cnt[ds]=reg.length; }
     const work=isWork(ds)||!!S.extra[ds]||!!cnt[ds];
     const cls=["d",work?"work":"off",w===0?"sun":w===6?"sat":"",ds===today?"today":"",ds===cur?"sel":""].join(" ");
-    h+=`<button class="${cls}" data-d="${ds}">${dd}${S.holidays[ds]?'<span class="hol">休</span>':S.extra[ds]?'<span class="ex">臨</span>':""}${chg[ds]?'<span class="dot"></span>':""}${cnt[ds]?`<span class="n">${cnt[ds]}コマ</span>`:""}</button>`;
+    h+=`<button class="${cls}" data-d="${ds}">${dd}${S.holidays[ds]?'<span class="hol">休</span>':""}${chg[ds]?'<span class="dot"></span>':""}${cnt[ds]?`<span class="n">${cnt[ds]}コマ</span>`:""}</button>`;
   }
-  h+=`</div><div class="cal-legend"><i></i>変更あり　<span style="background:#e33;color:#fff;border-radius:3px;padding:0 3px">休</span> お休み　<span style="background:#e88a00;color:#fff;border-radius:3px;padding:0 3px">臨</span> 臨時授業日<br>日付を押すとその日のシフト表に移動します</div>`;
+  h+=`</div><div class="cal-legend"><i></i>変更あり　<span style="background:#e33;color:#fff;border-radius:3px;padding:0 3px">休</span> お休み<br>日付を押すとその日のシフト表に移動します</div>`;
   box.innerHTML=h;
   const mv=k=>{ const d=new Date(y,m-1+k,1); calYM=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`; renderCal(); };
   document.getElementById("calPrev").onclick=()=>mv(-1);
@@ -692,8 +679,7 @@ function renderShift(){
   autoFill(cur); updateBadge(); sizeGrid();
   renderTitle(document.getElementById("titleBox"),cur);
   document.getElementById("datePick").value=cur;
-  document.getElementById("titleBox").insertAdjacentHTML("beforeend",isWork(cur)?"":isNavDay(cur)?'<span style="font-size:16px;color:#fff;background:#e88a00;padding:3px 10px;border-radius:12px;margin-left:12px;align-self:center">臨時授業日</span>':'<span style="font-size:14px;color:#c00;margin-left:12px">※授業日ではありません（コマを入れると臨時授業日になります）</span>');
-  document.getElementById("delExtra").hidden=isWork(cur)||!isNavDay(cur);
+  document.getElementById("titleBox").insertAdjacentHTML("beforeend",isWork(cur)?"":'<span style="font-size:14px;color:#c00;margin-left:12px">※授業日ではありません</span>');
   const c=dayCfg(cur);
   document.getElementById("fromH").value=c.from;
   document.getElementById("toH").value=c.to;
@@ -935,14 +921,6 @@ $("fromH").onchange=$("toH").onchange=()=>{
   S.days[cur]={from:f,to:t}; save(); renderShift();
 };
 $("addBtn").onclick=()=>openEdit(null,{lane:0,start:dayCfg(cur).from*60+120});
-$("applyReg").onclick=async()=>{
-  const w=pd(cur).getDay(), reg=S.regular[w];
-  if(!reg||!reg.length) return say(`${WD[w]}曜日のレギュラーシフトは登録されていません。\n「この日をレギュラーに登録」で登録できます。`);
-  const exist=S.lessons.filter(l=>l.date===cur);
-  if(exist.length&&!await ask(`この日の ${exist.length} コマを消して、${WD[w]}曜日のレギュラー（${reg.length}コマ）に置き換えます。`)) return;
-  S.lessons=S.lessons.filter(l=>l.date!==cur||l.orig&&l.orig.date!==cur);
-  reg.forEach(r=>S.lessons.push(fromReg(cur,r))); S.filled[cur]=1; save(); renderShift();
-};
 $("saveReg").onclick=async()=>{
   const w0=pd(cur).getDay(); const list0=memberList(cur);
   if(!list0.length) return say("この日にコマがありません。");
@@ -999,25 +977,6 @@ $("cOk").onclick=async()=>{
   if(v.startsWith("d:")&&S.days[v.slice(2)]) S.days[cur]={...S.days[v.slice(2)]};
   if($("cReg").checked){ S.regular[pd(cur).getDay()]=list.map(r=>({...r})); S.regularSince[pd(cur).getDay()]=cur; }
   S.filled[cur]=1; save(); cd.close(); renderShift();
-};
-const ed=$("extraDlg");
-$("addExtra").onclick=async()=>{
-  // 既定は次の、授業日でない日
-  let d=addDays(cur,1); for(let i=0;i<7&&isWork(d);i++) d=addDays(d,1);
-  $("eDate").value=d; ed.showModal();
-};
-$("eCancel").onclick=()=>ed.close();
-$("eOk").onclick=async()=>{
-  const d=$("eDate").value; if(!d) return;
-  if(!isWork(d)) S.extra[d]=1;
-  S.filled[d]=1; save(); ed.close(); cur=d; renderShift();
-  if(document.querySelector('input[name=eMode]:checked').value==="copy") $("copyFrom").click();
-};
-$("delExtra").onclick=async()=>{
-  const n=S.lessons.filter(l=>l.date===cur).length;
-  if(!await ask(`${dJ(cur)} を臨時授業日からはずします。`+(n?`\nこの日の ${n} コマも消えます。`:"")+"\n（間違えたら「1つ戻す」で戻せます）")) return;
-  S.lessons=S.lessons.filter(l=>l.date!==cur); delete S.extra[cur]; save();
-  cur=nearWork(cur,-1); renderShift();
 };
 $("holiday").onclick=async()=>{
   if(S.holidays[cur]){
