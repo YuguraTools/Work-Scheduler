@@ -1,0 +1,98 @@
+## Visual Studio / WPF (.NET Framework) 用 .gitignore
+
+# Visual Studio のユーザー固有ファイル・キャッシュ
+.vs/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.rsuser
+
+# ビルド結果
+[Dd]ebug/
+[Dd]ebugPublic/
+[Rr]elease/
+[Rr]eleases/
+x64/
+x86/
+[Ww][Ii][Nn]32/
+[Aa][Rr][Mm]/
+[Aa][Rr][Mm]64/
+bld/
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+
+# ビルド中間ファイル
+*.pdb
+*.ilk
+*.obj
+*.pch
+*.tmp
+*.tmp_proj
+*.tlog
+*.vspscc
+*.vssscc
+*.cache
+*.log
+*.binlog
+
+# WPF の XAML 生成ファイル
+*.g.cs
+*.g.i.cs
+
+# テスト結果
+[Tt]est[Rr]esult*/
+[Bb]uild[Ll]og.*
+*.trx
+*.coverage
+*.coveragexml
+coverage*.json
+coverage*.xml
+
+# NuGet パッケージ
+*.nupkg
+*.snupkg
+**/[Pp]ackages/*
+!**/[Pp]ackages/build/
+*.nuget.props
+*.nuget.targets
+project.assets.json
+project.lock.json
+
+# 発行（Publish）・ClickOnce
+publish/
+*.[Pp]ublish.xml
+*.azurePubxml
+*.pubxml
+*.publishproj
+*.pfx
+*.publishsettings
+
+# ReSharper / Rider
+_ReSharper*/
+*.[Rr]e[Ss]harper
+*.DotSettings.user
+.idea/
+
+# VS Code
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+# OS が作るファイル
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.DS_Store
+
+# バックアップ
+*.bak
+*.orig
+Backup*/
+UpgradeLog*.XML
+UpgradeLog*.htm
