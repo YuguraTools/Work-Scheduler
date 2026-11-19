@@ -363,7 +363,7 @@ function emptyS(){ return {settings:{workdays:[1,2,3,4,5,6],lanes:10,from:17,to:
 function normalize(){
   const d=emptyS();
   S.settings={...d.settings,...(S.settings||{})};
-  for(const k of ["days","regular","regularCfg","filled","holidays","extra","lineNames"]) if(!S[k]) S[k]={};
+  for(const k of ["days","regular","regularCfg","regularSince","filled","holidays","extra","lineNames"]) if(!S[k]) S[k]={};
   if(!S.lessons) S.lessons=[];
   if(S.settings.reason==="テストにともなう個別の時間変更です") S.settings.reason="個別指導時間の変更です";
 }
@@ -427,7 +427,7 @@ function say(msg){ return ask(msg,true); }
 
 // ---------- クラウド保存（claude.ai 上のデータ） ----------
 function toDocs(st){
-  const docs={"app/config":{settings:st.settings,regular:st.regular,regularCfg:st.regularCfg||{},lineNames:st.lineNames||{}}};
+  const docs={"app/config":{settings:st.settings,regular:st.regular,regularCfg:st.regularCfg||{},regularSince:st.regularSince||{},lineNames:st.lineNames||{}}};
   const dates=new Set([...st.lessons.map(l=>l.date),...Object.keys(st.days),...Object.keys(st.filled),...Object.keys(st.holidays),...Object.keys(st.extra)]);
   for(const d of dates){
     if(!/^\d{4}-\d{2}-\d{2}$/.test(d)) continue;
@@ -437,7 +437,7 @@ function toDocs(st){
 }
 function fromDocs(cfg,dayDocs){
   const st=emptyS();
-  if(cfg){ st.settings={...st.settings,...(cfg.settings||{})}; st.regular=cfg.regular||{}; st.regularCfg=cfg.regularCfg||{}; st.lineNames=cfg.lineNames||{}; }
+  if(cfg){ st.settings={...st.settings,...(cfg.settings||{})}; st.regular=cfg.regular||{}; st.regularCfg=cfg.regularCfg||{}; st.regularSince=cfg.regularSince||{}; st.lineNames=cfg.lineNames||{}; }
   for(const [d,b] of Object.entries(dayDocs)){
     (b.lessons||[]).forEach(l=>st.lessons.push({...l,date:d}));
     if(b.cfg) st.days[d]=b.cfg; if(b.filled) st.filled[d]=1; if(b.holiday) st.holidays[d]=1; if(b.extra) st.extra[d]=1;
@@ -664,6 +664,8 @@ function renderCal(){
   for(let i=0;i<first.getDay();i++) h+="<div></div>";
   for(let dd=1;dd<=days;dd++){
     const ds=`${calYM}-${String(dd).padStart(2,"0")}`, w=pd(ds).getDay();
+    // まだ開いていない授業日は、開いたときに自動で入るレギュラーのコマ数を表示する（レギュラーに登録した日の次の週から）
+    if(!cnt[ds]&&!S.filled[ds]&&!S.holidays[ds]&&isWork(ds)&&ds>((S.regularSince||{})[w]||today)){ const reg=S.regular[w]; if(reg&&reg.length) cnt[ds]=reg.length; }
     const work=isWork(ds)||!!S.extra[ds]||!!cnt[ds];
     const cls=["d",work?"work":"off",w===0?"sun":w===6?"sat":"",ds===today?"today":"",ds===cur?"sel":""].join(" ");
     h+=`<button class="${cls}" data-d="${ds}">${dd}${S.holidays[ds]?'<span class="hol">休</span>':S.extra[ds]?'<span class="ex">臨</span>':""}${chg[ds]?'<span class="dot"></span>':""}${cnt[ds]?`<span class="n">${cnt[ds]}コマ</span>`:""}</button>`;
@@ -934,7 +936,7 @@ $("saveReg").onclick=async()=>{
   const w0=pd(cur).getDay(); const list0=memberList(cur);
   if(!list0.length) return say("この日にコマがありません。");
   if(!await ask(`この日の ${list0.length} コマを、${WD[w0]}曜日のレギュラーシフトとして登録します。\n（これから先の、まだ開いていない${WD[w0]}曜日に自動で入ります）`)) return;
-  S.regular[w0]=list0;
+  S.regular[w0]=list0; S.regularSince[w0]=cur;
   // 表示する時間帯もその曜日の標準として登録（まだ表示時間を個別に変えていない同じ曜日に反映）
   if(!S.regularCfg) S.regularCfg={};
   const dc=dayCfg(cur); S.regularCfg[w0]={from:dc.from,to:dc.to};
@@ -984,7 +986,7 @@ $("cOk").onclick=async()=>{
   if(mode==="replace") S.lessons=S.lessons.filter(l=>l.date!==cur||(l.orig&&l.orig.date!==cur));
   list.forEach(r=>S.lessons.push({...fromReg(cur,r),mark:true,copied:true}));
   if(v.startsWith("d:")&&S.days[v.slice(2)]) S.days[cur]={...S.days[v.slice(2)]};
-  if($("cReg").checked) S.regular[pd(cur).getDay()]=list.map(r=>({...r}));
+  if($("cReg").checked){ S.regular[pd(cur).getDay()]=list.map(r=>({...r})); S.regularSince[pd(cur).getDay()]=cur; }
   S.filled[cur]=1; save(); cd.close(); renderShift();
 };
 const ed=$("extraDlg");
@@ -1389,7 +1391,7 @@ $("sTpl").onchange=e=>{
 $("sTplReset").onclick=async()=>{ tpl=DEFAULT_TPL; if(CLOUD){ try{ await DB.doc("app/template").delete(); }catch(e){} } else { AppStore.remove("tpl"); } say("元の用紙に戻しました。"); };
 $("sReset").onclick=async()=>{
   if(!await ask("すべてのコマのデータを消去します。（先に「ファイルに保存」でバックアップをおすすめします）")) return;
-  S={...emptyS(),settings:S.settings,regular:S.regular}; save(); sd.close(); renderShift();
+  S={...emptyS(),settings:S.settings,regular:S.regular,regularSince:S.regularSince}; save(); sd.close(); renderShift();
 };
 
 $("btnUndo").onclick=undo;
