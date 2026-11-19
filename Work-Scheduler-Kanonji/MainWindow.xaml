@@ -3,10 +3,13 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:local="clr-namespace:Work_Scheduler_Kanonji"
+        xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
         mc:Ignorable="d"
-        Title="MainWindow" Height="450" Width="800">
+        Title="個別シフト表（EachOne 観音寺）" Height="900" Width="1500"
+        MinWidth="640" MinHeight="480"
+        WindowStartupLocation="CenterScreen" WindowState="Maximized"
+        Background="#F4F6F8">
     <Grid>
-        
+        <wv2:WebView2 x:Name="webView" DefaultBackgroundColor="#F4F6F8"/>
     </Grid>
 </Window>
