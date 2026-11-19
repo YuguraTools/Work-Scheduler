@@ -271,9 +271,10 @@ body.ro .ro-badge{display:inline-block}
     <label>日付</label><input type="date" id="fDate">
     <label>開始時刻</label><input type="time" id="fStart" step="300">
     <label>授業時間</label><select id="fDur"></select>
+    <div id="editChecks" style="display:contents">
     <label></label><label><input type="checkbox" id="fAbs"> 欠席（赤い斜線）</label>
     <label></label><label><input type="checkbox" id="fOff"> お休み（振替日未定・お知らせを出す）</label>
-    <label></label><label><input type="checkbox" id="fMark"> カラー（オレンジ）にしてお知らせ対象にする<br><span class="note">（振替で新しく追加したコマなど）</span></label>
+    </div>
   </div>
   <div class="dlgbtns">
     <div><button id="dDelete" class="danger">削除</button><button id="dRevert">変更前に戻す</button><button id="dCut">✂ 切り取り</button><button id="dCopy">📄 コピー</button></div>
@@ -877,7 +878,7 @@ function openEdit(l,pre){
   $("editTitle").textContent=l?"コマの編集":"コマの追加";
   $("fTeacher").value=x.teacher||""; $("fStudent").value=x.student; $("fSchool").value=x.school; $("fGrade").value=x.grade; $("fSubject").value=x.subject;
   $("fDate").value=x.date; $("fStart").value=t24(x.start).padStart(5,"0"); $("fDur").value=x.dur; editLane=+x.lane||0;
-  $("fOff").checked=!!x.off; $("fAbs").checked=!!x.absent; $("fMark").checked=!!x.mark;
+  $("fOff").checked=!!x.off; $("fAbs").checked=!!x.absent; $("editChecks").style.display=l?"contents":"none";
   $("origInfo").innerHTML=l&&l.orig?`<div class="origbox">変更前：${dJ(l.orig.date)} ${t24(l.orig.start)}〜${t24(l.orig.start+l.orig.dur)}</div>`:"";
   $("dDelete").style.display=l?"":"none"; $("dCut").style.display=$("dCopy").style.display=l?"":"none";
   $("dRevert").style.display=l&&l.orig?"":"none";
@@ -888,14 +889,14 @@ $("dOk").onclick=async()=>{
   const v={teacher:$("fTeacher").value.trim(),student:$("fStudent").value.trim(),school:$("fSchool").value.trim(),grade:$("fGrade").value.trim(),subject:$("fSubject").value.trim()};
   const tp={date:$("fDate").value||cur,start:hm($("fStart").value||"19:00"),dur:+$("fDur").value};
   tp.lane=freeLane(tp.date,tp.start,tp.dur,editLane,editing);
-  const off=$("fOff").checked, mark=$("fMark").checked, absent=$("fAbs").checked;
+  const off=$("fOff").checked, mark=false, absent=$("fAbs").checked;
   if(editing){
     const l=editing;
     const textChanged=["student","subject"].some(k=>l[k]!==v[k]);
     Object.assign(l,v);
     applyChange(l,tp);
     if(off!==l.off||textChanged){ l.lines=null; l.printed=null; }
-    l.off=off; l.mark=mark; l.absent=absent;
+    l.off=off; l.absent=absent;
   }else{
     S.lessons.push({id:uid(),...v,...tp,mark,off,absent,orig:null,lines:null,printed:null});
   }
