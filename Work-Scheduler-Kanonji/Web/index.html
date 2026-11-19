@@ -933,7 +933,7 @@ $("addBtn").onclick=()=>openEdit(null,{lane:0,start:dayCfg(cur).from*60+120});
 $("saveReg").onclick=async()=>{
   const w0=pd(cur).getDay(); const list0=memberList(cur);
   if(!list0.length) return say("この日にコマがありません。");
-  if(!await ask(`この日の ${list0.length} コマを、${WD[w0]}曜日のレギュラーシフトとして登録します。\n（これから先の${WD[w0]}曜日に入ります。すでに開いた日は、色・欠席のあるコマも含めてすべて新しいレギュラーで上書きします。「1つ戻す」で戻せます）`)) return;
+  if(!await ask(`この日の ${list0.length} コマを、${WD[w0]}曜日のレギュラーシフトとして登録します。\n`)) return;
   S.regular[w0]=list0; S.regularSince[w0]=cur;
   // 表示する時間帯もその曜日の標準として登録（まだ表示時間を個別に変えていない同じ曜日に反映）
   if(!S.regularCfg) S.regularCfg={};
@@ -944,9 +944,7 @@ $("saveReg").onclick=async()=>{
   let msg=`${WD[w0]}曜日のレギュラーを登録しました。\n表示時間（${dc.from}時〜${dc.to}時）も${WD[w0]}曜日の標準にしました。`;
   // すでに開いた同じ曜日は、色・欠席・お休みも含めてすべてレギュラーで上書きする（「1つ戻す」で元に戻せる）
   S.lessons=S.lessons.filter(l=>!fut.includes(l.date)&&!(l.orig&&fut.includes(l.orig.date))&&!(l.ghost&&fut.includes(l.ghost.date)));
-  fut.forEach(k=>list0.forEach(r=>S.lessons.push(fromReg(k,r))));
-  if(fut.length) msg+=`\nすでに開いた${fut.length}日分を新しいレギュラーで上書きしました。`;
-  save(); renderShift(); say(msg);
+  fut.forEach(k=>list0.forEach(r=>S.lessons.push(fromReg(k,r))));  save(); renderShift(); say(msg);
 };
 // その日の「通常の」メンバー（レギュラーと同じ形）を取り出す
 function memberList(d){
