@@ -150,7 +150,8 @@ body.ro .ro-badge{display:inline-block}
   .ghost b{font-size:10px}
 }
 .mainrow{display:flex;gap:28px;align-items:flex-start;flex-wrap:wrap}
-#calBox{width:310px;flex:none;position:sticky;top:64px;margin-top:18px;background:#fff;border:1px solid #dde3ea;border-radius:10px;padding:10px 12px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.side{width:310px;flex:none;position:sticky;top:64px;margin-top:18px;display:flex;flex-direction:column;gap:14px}
+#calBox{background:#fff;border:1px solid #dde3ea;border-radius:10px;padding:10px 12px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
 .cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
 .cal-head b{font-size:18px}
 .cal-head button{padding:3px 10px}
@@ -169,9 +170,14 @@ body.ro .ro-badge{display:inline-block}
 .cal .d .dot{position:absolute;right:5px;top:6px;width:8px;height:8px;border-radius:50%;background:#f39a1f}
 .cal .d .hol{position:absolute;left:3px;bottom:2px;font-size:10px;color:#fff;background:#e33;border-radius:3px;padding:0 3px}
 .cal .d .ex{position:absolute;left:3px;bottom:2px;font-size:10px;color:#fff;background:#e88a00;border-radius:3px;padding:0 3px}
+.colorLegend{background:#fff;border:1px solid #dde3ea;border-radius:10px;padding:12px 14px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.lg-title{font-weight:700;font-size:15px;margin-bottom:8px}
+.lg-row{display:flex;align-items:center;gap:12px;font-size:14px;line-height:1.4;margin-bottom:8px}
+.lg-sw{width:40px;height:30px;flex:none;border:2px solid #111;border-radius:2px}
+.lg-note{font-size:13px;color:#555;border-top:1px dashed #dde3ea;padding-top:8px}
 .cal-legend{margin-top:8px;font-size:11px;color:#666;line-height:1.7}
 .cal-legend i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#f39a1f;margin-right:3px}
-@media (max-width:700px){ #calBox{position:static;width:100%;margin-top:6px} .cal .d{height:36px} }
+@media (max-width:700px){ .side{position:static;width:100%;margin-top:6px} .cal .d{height:36px} }
 </style>
 </head>
 <body>
@@ -215,8 +221,13 @@ body.ro .ro-badge{display:inline-block}
         <button id="printDayOpen" hidden>🖨 この日のシフト表を印刷</button>
       </div>
       <div class="nav ed" id="clipBar" style="margin-top:8px" hidden><span id="clipInfo"></span><button id="pasteBtn" class="primary">📋 この日に貼り付け</button><button id="clipCancel">やめる</button></div>
-      <div class="hint">コマは<b>ドラッグで移動</b>、<b>下の端をドラッグで長さ変更</b>、<b>クリックで編集</b>（別の日への移動・お休みもここ）、空いている所を<b>ダブルクリックで追加</b>、<b>右クリックでメニュー（欠席・切り取り・コピー）</b>、切り取り・コピーしたら貼り付けたい所で<b>右クリック→貼り付け</b>。スマホは<b>コマを長押しでつかんで移動</b>。<br>授業日は、レギュラーを登録すると開いたときに<b>自動で入ります</b>。ほかの曜日は「＋ 臨時授業日」で追加できます。日時を変えたコマは自動で<b style="background:#ffe4ba">オレンジ</b>になり、もう一度変えると<b style="background:#cfeafb">水色</b>になります（どちらも「お知らせ印刷」に載ります）。</div>
-      <div class="mainrow"><div id="grid" class="grid"></div><aside id="calBox"></aside></div>
+      <div class="mainrow"><div id="grid" class="grid"></div><div class="side"><aside id="calBox"></aside>
+        <div class="colorLegend">
+          <div class="lg-title">コマの色</div>
+          <div class="lg-row"><span class="lg-sw" style="background:#ffe4ba"></span><div><b>オレンジ</b><br>日時を変えたコマ（自動）</div></div>
+          <div class="lg-row"><span class="lg-sw" style="background:#cfeafb"></span><div><b>水色</b><br>もう一度変えたコマ（自動）</div></div>
+          <div class="lg-note">🖨 どちらも「お知らせ印刷」に載ります</div>
+        </div></div></div>
     </div>
   </section>
 
