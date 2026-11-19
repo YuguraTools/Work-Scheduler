@@ -54,6 +54,7 @@ section{padding:14px}
 .blk .v div{font-family:"HG丸ｺﾞｼｯｸM-PRO","HGMaruGothicMPRO","Hiragino Maru Gothic ProN","ヒラギノ丸ゴ ProN","Kosugi Maru",sans-serif;writing-mode:vertical-rl;text-orientation:upright;font-size:15px;line-height:1;white-space:nowrap;overflow:hidden}
 .blk .off{position:absolute;right:3px;bottom:3px;font-size:12px;background:#666;color:#fff;padding:1px 4px;border-radius:3px}
 .blk .abs{position:absolute;inset:0;pointer-events:none;background:linear-gradient(to top right,transparent calc(50% - 2px),#e00 calc(50% - 2px),#e00 calc(50% + 2px),transparent calc(50% + 2px))}
+.blk .rzt{position:absolute;left:0;right:0;top:0;height:9px;cursor:ns-resize}
 .blk .rz{position:absolute;left:0;right:0;bottom:0;height:9px;cursor:ns-resize}
 .holiday{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:200px;font-weight:900;letter-spacing:.2em;color:#e33;background:rgba(255,255,255,.75);pointer-events:none;z-index:5}
 #ctxMenu{position:fixed;z-index:60;background:#fff;border:1px solid #bbb;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.2);padding:4px;min-width:200px}
@@ -585,7 +586,7 @@ function gridHTML(d){
       ${isGrey(l)&&!l.printed&&!l.noNotice?'<span class="udot"></span>':""}
       ${l.off?'<span class="off">お休み</span>':""}
       ${l.absent?'<div class="abs"></div>':""}
-      <div class="rz"></div></div>`;
+      <div class="rzt"></div><div class="rz"></div></div>`;
   });
   if(S.holidays[d]) bl+=`<div class="holiday">お休み</div>`;
   return {html:`<div class="axis" style="height:${H}px">${ax}</div><div class="lanes" id="lanes" style="width:${W}px;height:${H}px">${ln}${bl}</div>`, W:W+76, H};
@@ -684,7 +685,8 @@ function renderShift(){
 
 // ---------- ドラッグ操作 ----------
 let drag=null, lastTouch=0;
-function startDrag(l,b,x,y,onRz){ return {l,b,sx:x,sy:y,mode:onRz?"resize":"move",start:l.start,lane:l.lane,dur:l.dur,moved:false}; }
+function rzMode(t){ return t.classList.contains("rz")?"resize":t.classList.contains("rzt")?"resizeTop":null }
+function startDrag(l,b,x,y,onRz){ return {l,b,sx:x,sy:y,mode:onRz||"move",start:l.start,lane:l.lane,dur:l.dur,moved:false}; }
 function moveDrag(dx,dy){
   drag.moved=true; drag.b.classList.add("dragging");
   const c=viewCfg(cur), from=c.from*60, to=c.to*60;
@@ -694,6 +696,12 @@ function moveDrag(dx,dy){
     drag.nLane=Math.max(0,Math.min(LANES_SHOWN-1,drag.lane+Math.round(dx/LANEW)));
     drag.b.style.top=(drag.nStart-from)*PPM+"px";
     drag.b.style.left=(drag.nLane*LANEW+(LANEW<100?10:20))+"px";
+  }else if(drag.mode==="resizeTop"){
+    const end=drag.start+drag.dur;
+    drag.nStart=Math.max(from,Math.min(end-10,drag.start+dm));
+    drag.nDur=end-drag.nStart;
+    drag.b.style.top=(drag.nStart-from)*PPM+"px";
+    drag.b.style.height=drag.nDur*PPM+"px";
   }else{
     drag.nDur=Math.max(10,Math.min(to-drag.start,drag.dur+dm));
     drag.b.style.height=drag.nDur*PPM+"px";
@@ -703,6 +711,7 @@ function endDrag(){
   const d=drag; drag=null; if(!d) return;
   if(!d.moved){ d.b.classList.remove("dragging"); openEdit(d.l); return; }
   if(d.mode==="move") applyChange(d.l,{start:d.nStart??d.start,lane:d.nLane??d.lane});
+  else if(d.mode==="resizeTop") applyChange(d.l,{start:d.nStart??d.start,dur:d.nDur??d.dur});
   else applyChange(d.l,{dur:d.nDur??d.dur});
   renderShift();
 }
@@ -712,7 +721,7 @@ grid.addEventListener("pointerdown",e=>{
   const b=e.target.closest(".blk"); if(!b||e.button!==0||!canWrite) return;
   const l=S.lessons.find(x=>x.id===b.dataset.id); if(!l) return;
   e.preventDefault(); b.setPointerCapture(e.pointerId);
-  drag=startDrag(l,b,e.clientX,e.clientY,e.target.classList.contains("rz"));
+  drag=startDrag(l,b,e.clientX,e.clientY,rzMode(e.target));
 });
 grid.addEventListener("pointermove",e=>{
   if(!drag||drag.touch) return;
@@ -728,7 +737,7 @@ grid.addEventListener("touchstart",e=>{
   const b=e.target.closest(".blk"); if(!b||!canWrite||e.touches.length>1) return;
   const l=S.lessons.find(x=>x.id===b.dataset.id); if(!l) return;
   const t=e.touches[0];
-  const onRz=e.target.classList.contains("rz");
+  const onRz=rzMode(e.target);
   tPend={l,b,x:t.clientX,y:t.clientY,onRz,time:Date.now(),timer:setTimeout(()=>{
     if(!tPend) return;
     drag=startDrag(tPend.l,tPend.b,tPend.x,tPend.y,tPend.onRz); drag.touch=true;
