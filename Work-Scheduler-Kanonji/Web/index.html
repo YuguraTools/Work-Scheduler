@@ -61,6 +61,8 @@ section{padding:14px}
 #ctxMenu button{display:block;width:100%;text-align:left;border:none;border-radius:5px;padding:8px 12px;background:#fff}
 #ctxMenu button:hover{background:#eef6fb}
 .blk.cutting{opacity:.45;border-style:dashed}
+.blk.msel{outline:3px solid #0a9be0;outline-offset:-1px}
+.marq{position:absolute;border:1px solid #0a9be0;background:rgba(10,155,224,.15);pointer-events:none;z-index:20}
 #clipInfo{background:#fff3cd;border:1px solid #f0d58a;border-radius:6px;padding:4px 10px;font-size:13px}
 .ghost b{font-family:"HG丸ｺﾞｼｯｸM-PRO","Kosugi Maru",sans-serif}
 .ghost{z-index:0;position:absolute;border:2px dashed #999;background:repeating-linear-gradient(45deg,#f3f3f3 0 6px,#e4e4e4 6px 12px);font-size:12px;color:#444;padding:4px;overflow:hidden;cursor:pointer}
@@ -561,6 +563,7 @@ function blkInner(l){
   return `<div class="t" style="--tf:${tf.toFixed(1)}px">${esc(l.teacher)}</div>
       <div class="v"><div style="--fs:${fit(l.student||"")}px">${esc(l.student).replace(/\s+/g,"<span style=\"display:inline-block;height:.3em\"></span>")}</div><div style="--fs:${fit(info)}px">${esc(info).replace(/\s+/g,"<span style=\"display:inline-block;height:.3em\"></span>")}</div></div>`;
 }
+let gsel=new Set(), gselDate=null; // 複数選択中のコマ
 function gridHTML(d){
   const c=viewCfg(d), from=c.from*60, to=c.to*60, H=(to-from)*PPM, n=LANES_SHOWN, W=n*LANEW+(LANEW<100?24:40);
   let ax="", ln="";
@@ -581,7 +584,7 @@ function gridHTML(d){
     bl+=`<div class="ghost" data-id="${l.id}" style="left:${o.lane*LANEW+(LANEW<100?10:20)}px;top:${(o.start-from)*PPM}px;width:${LANEW-(LANEW<100?6:12)}px;height:${o.dur*PPM}px"><b>${esc(l.student)}</b>お休み・振替済み<br>→ ${dShort(l.date)}<br>${t24(l.start)}〜</div>`;
   });
   day.forEach(l=>{
-    bl+=`<div class="blk ${isGrey(l)?"grey":""} ${clash.has(l.id)?"clash":""} ${clip&&clip.mode==="cut"&&clip.id===l.id?"cutting":""}" data-id="${l.id}" style="left:${l.lane*LANEW+(LANEW<100?10:20)}px;top:${(l.start-from)*PPM}px;width:${LANEW-(LANEW<100?6:12)}px;height:${l.dur*PPM}px">
+    bl+=`<div class="blk ${isGrey(l)?"grey":""} ${clash.has(l.id)?"clash":""} ${clip&&clip.mode==="cut"&&(clip.ids||[clip.id]).includes(l.id)?"cutting":""} ${gsel.has(l.id)?"msel":""}" data-id="${l.id}" style="left:${l.lane*LANEW+(LANEW<100?10:20)}px;top:${(l.start-from)*PPM}px;width:${LANEW-(LANEW<100?6:12)}px;height:${l.dur*PPM}px">
       ${blkInner(l)}
       ${isGrey(l)&&!l.printed&&!l.noNotice?'<span class="udot"></span>':""}
       ${l.off?'<span class="off">お休み</span>':""}
@@ -678,6 +681,7 @@ function renderShift(){
   const c=dayCfg(cur);
   document.getElementById("fromH").value=c.from;
   document.getElementById("toH").value=c.to;
+  if(gselDate!==cur){ gsel.clear(); gselDate=cur; }
   grid.innerHTML=gridHTML(cur).html; updateClipBar(); renderCal();
   const hb=document.getElementById("holiday");
   hb.textContent=S.holidays[cur]?"お休みを解除":"この日をお休み";
@@ -686,12 +690,24 @@ function renderShift(){
 // ---------- ドラッグ操作 ----------
 let drag=null, lastTouch=0;
 function rzMode(t){ return t.classList.contains("rz")?"resize":t.classList.contains("rzt")?"resizeTop":null }
-function startDrag(l,b,x,y,onRz){ return {l,b,sx:x,sy:y,mode:onRz||"move",start:l.start,lane:l.lane,dur:l.dur,moved:false}; }
+function startDrag(l,b,x,y,onRz){
+  const d={l,b,sx:x,sy:y,mode:onRz||"move",start:l.start,lane:l.lane,dur:l.dur,moved:false};
+  if(d.mode==="move"&&gsel.size>1&&gsel.has(l.id)){
+    d.group=[...grid.querySelectorAll(".blk")].filter(el=>gsel.has(el.dataset.id)).map(el=>({l:S.lessons.find(x=>x.id===el.dataset.id),b:el})).filter(o=>o.l).map(o=>({...o,start:o.l.start,lane:o.l.lane,dur:o.l.dur}));
+  }
+  return d;
+}
 function moveDrag(dx,dy){
   drag.moved=true; drag.b.classList.add("dragging");
   const c=viewCfg(cur), from=c.from*60, to=c.to*60;
   const dm=Math.round(dy/PPM/5)*5;
-  if(drag.mode==="move"){
+  if(drag.group){
+    const g=drag.group, last=LANES_SHOWN-1;
+    const dmin=from-Math.min(...g.map(o=>o.start)), dmax=to-Math.max(...g.map(o=>o.start+o.dur));
+    const ddm=Math.max(dmin,Math.min(dmax,dm));
+    const dl=Math.max(-Math.min(...g.map(o=>o.lane)),Math.min(last-Math.max(...g.map(o=>o.lane)),Math.round(dx/LANEW)));
+    g.forEach(o=>{ o.nStart=o.start+ddm; o.nLane=o.lane+dl; o.b.classList.add("dragging"); o.b.style.top=(o.nStart-from)*PPM+"px"; o.b.style.left=(o.nLane*LANEW+(LANEW<100?10:20))+"px"; });
+  }else if(drag.mode==="move"){
     drag.nStart=Math.max(from,Math.min(to-drag.dur,drag.start+dm));
     drag.nLane=Math.max(0,Math.min(LANES_SHOWN-1,drag.lane+Math.round(dx/LANEW)));
     drag.b.style.top=(drag.nStart-from)*PPM+"px";
@@ -709,8 +725,9 @@ function moveDrag(dx,dy){
 }
 function endDrag(){
   const d=drag; drag=null; if(!d) return;
-  if(!d.moved){ d.b.classList.remove("dragging"); openEdit(d.l); return; }
-  if(d.mode==="move") applyChange(d.l,{start:d.nStart??d.start,lane:d.nLane??d.lane});
+  if(!d.moved){ d.b.classList.remove("dragging"); if(gsel.size){ gsel.clear(); renderShift(); } openEdit(d.l); return; }
+  if(d.group){ d.group.forEach(o=>applyChange(o.l,{start:o.nStart??o.start,lane:o.nLane??o.lane})); }
+  else if(d.mode==="move") applyChange(d.l,{start:d.nStart??d.start,lane:d.nLane??d.lane});
   else if(d.mode==="resizeTop") applyChange(d.l,{start:d.nStart??d.start,dur:d.nDur??d.dur});
   else applyChange(d.l,{dur:d.nDur??d.dur});
   renderShift();
@@ -718,18 +735,53 @@ function endDrag(){
 // マウス
 grid.addEventListener("pointerdown",e=>{
   if(e.pointerType==="touch") return;
-  const b=e.target.closest(".blk"); if(!b||e.button!==0||!canWrite) return;
+  if(e.button!==0||!canWrite) return;
+  const b=e.target.closest(".blk");
+  if(!b){ startMarquee(e); return; }
   const l=S.lessons.find(x=>x.id===b.dataset.id); if(!l) return;
+  if(e.shiftKey){ // Shift+クリックで選択を追加／解除
+    e.preventDefault();
+    if(gsel.has(l.id)){ gsel.delete(l.id); b.classList.remove("msel"); } else { gsel.add(l.id); b.classList.add("msel"); }
+    return;
+  }
   e.preventDefault(); b.setPointerCapture(e.pointerId);
   drag=startDrag(l,b,e.clientX,e.clientY,rzMode(e.target));
 });
+// 何もないところをドラッグして囲んだコマを選択
+let marq=null;
+function startMarquee(e){
+  const lanes=e.target.closest("#lanes"); if(!lanes||e.target.closest(".ghost")) return;
+  e.preventDefault(); grid.setPointerCapture(e.pointerId);
+  marq={lanes,x:e.clientX,y:e.clientY,add:e.shiftKey,base:new Set(e.shiftKey?gsel:[]),el:null,moved:false};
+}
+function moveMarquee(e){
+  const m=marq; if(!m.moved&&Math.abs(e.clientX-m.x)<4&&Math.abs(e.clientY-m.y)<4) return;
+  m.moved=true;
+  const r=m.lanes.getBoundingClientRect();
+  const x1=Math.min(m.x,e.clientX), x2=Math.max(m.x,e.clientX), y1=Math.min(m.y,e.clientY), y2=Math.max(m.y,e.clientY);
+  if(!m.el){ m.el=document.createElement("div"); m.el.className="marq"; m.lanes.appendChild(m.el); }
+  m.el.style.left=(x1-r.left)+"px"; m.el.style.top=(y1-r.top)+"px"; m.el.style.width=(x2-x1)+"px"; m.el.style.height=(y2-y1)+"px";
+  gsel=new Set(m.base);
+  m.lanes.querySelectorAll(".blk").forEach(b=>{
+    const q=b.getBoundingClientRect(), hit=q.left<x2&&q.right>x1&&q.top<y2&&q.bottom>y1;
+    if(hit) gsel.add(b.dataset.id);
+    b.classList.toggle("msel",gsel.has(b.dataset.id));
+  });
+}
+function endMarquee(){
+  const m=marq; marq=null; if(!m) return;
+  if(m.el) m.el.remove();
+  if(!m.moved&&!m.add&&gsel.size){ gsel.clear(); renderShift(); }
+}
 grid.addEventListener("pointermove",e=>{
+  if(marq){ moveMarquee(e); return; }
   if(!drag||drag.touch) return;
   const dx=e.clientX-drag.sx, dy=e.clientY-drag.sy;
   if(!drag.moved && Math.abs(dx)<4 && Math.abs(dy)<4) return;
   moveDrag(dx,dy);
 });
-grid.addEventListener("pointerup",e=>{ if(drag&&!drag.touch) endDrag(); });
+grid.addEventListener("pointerup",e=>{ if(marq) endMarquee(); else if(drag&&!drag.touch) endDrag(); });
+grid.addEventListener("pointercancel",()=>{ if(marq) endMarquee(); });
 // スマホ：コマを長押し（約0.4秒）でつかんで動かす。すぐ指を動かすと普通のスクロール
 let tPend=null;
 grid.addEventListener("touchstart",e=>{
@@ -769,12 +821,15 @@ function showMenu(x,y,items){
 }
 document.addEventListener("pointerdown",e=>{ if(!cm.hidden&&!cm.contains(e.target)) hideMenu(); },true);
 window.addEventListener("scroll",hideMenu,true);
-document.addEventListener("keydown",e=>{ if(e.key==="Escape"){ hideMenu(); if(clip){ clip=null; renderShift(); } } });
-function setClip(mode,l){ clip={mode,id:l.id}; renderShift(); }
+document.addEventListener("keydown",e=>{ if(e.key==="Escape"){ hideMenu(); if(clip||gsel.size){ clip=null; gsel.clear(); renderShift(); } } });
+function setClip(mode,l){ clip={mode,id:l.id,ids:[l.id]}; renderShift(); }
+function setClipMulti(mode,ls){ clip={mode,id:ls[0].id,ids:ls.map(x=>x.id)}; gsel.clear(); renderShift(); }
+function clipSrcs(){ return clip?(clip.ids||[clip.id]).map(id=>S.lessons.find(x=>x.id===id)).filter(Boolean):[]; }
 function updateClipBar(){
-  const bar=document.getElementById("clipBar"); const l=clip&&S.lessons.find(x=>x.id===clip.id);
+  const bar=document.getElementById("clipBar"); const srcs=clipSrcs(), l=srcs[0];
   if(!l){ clip=null; bar.hidden=true; return; }
   bar.hidden=false;
+  if(srcs.length>1){ document.getElementById("clipInfo").textContent=`${clip.mode==="cut"?"✂ 切り取り中":"📄 コピー中"}：${srcs.length}コマ。貼り付けたい日を開いて、右クリック→「ここに貼り付け」`; return; }
   document.getElementById("clipInfo").textContent=clip.mode==="cut"?`✂ ${l.student}（${dShort(l.date)} ${t24(l.start)}〜）を切り取り中：貼り付けたい日を開いて、右クリック→「ここに貼り付け」`:`📄 ${l.student} をコピー中：追加したい日を開いて、右クリック→「ここに貼り付け」`;
 }
 function posFromEvent(e){
@@ -784,16 +839,21 @@ function posFromEvent(e){
   return {lane,start};
 }
 function pasteAt(date,start,lane){
-  const src=clip&&S.lessons.find(x=>x.id===clip.id); if(!src){ clip=null; renderShift(); return; }
-  const c=dayCfg(date); start=Math.max(c.from*60,Math.min(c.to*60-src.dur,start));
-  if(clip.mode==="cut"){
-    applyChange(src,{date,start,lane});
-    src.furikae=!!src.orig; src.lines=null; src.printed=null; src.lineSent=null;
-    clip=null;
-  }else{
-    S.lessons.push({id:uid(),teacher:src.teacher,student:src.student,school:src.school,grade:src.grade,subject:src.subject,
-      date,start,dur:src.dur,lane,mark:true,addl:true,off:false,orig:null,lines:null,printed:null});
-  }
+  const srcs=clipSrcs(); if(!srcs.length){ clip=null; renderShift(); return; }
+  const c=dayCfg(date), minS=Math.min(...srcs.map(x=>x.start)), minL=Math.min(...srcs.map(x=>+x.lane||0));
+  const base=start, baseL=lane, mode=clip.mode;
+  srcs.forEach(src=>{
+    const st=Math.max(c.from*60,Math.min(c.to*60-src.dur,base+(src.start-minS)));
+    const ln=Math.max(0,Math.min(S.settings.lanes-1,baseL+((+src.lane||0)-minL)));
+    if(mode==="cut"){
+      applyChange(src,{date,start:st,lane:ln});
+      src.furikae=!!src.orig; src.lines=null; src.printed=null; src.lineSent=null;
+    }else{
+      S.lessons.push({id:uid(),teacher:src.teacher,student:src.student,school:src.school,grade:src.grade,subject:src.subject,
+        date,start:st,dur:src.dur,lane:ln,mark:true,addl:true,off:false,orig:null,lines:null,printed:null});
+    }
+  });
+  if(mode==="cut") clip=null;
   if(!isWork(date)) S.extra[date]=1;
   S.filled[date]=1; save(); renderShift();
 }
@@ -804,6 +864,19 @@ grid.addEventListener("contextmenu",e=>{
   const b=e.target.closest(".blk");
   if(b){
     const l=S.lessons.find(x=>x.id===b.dataset.id); if(!l) return;
+    if(gsel.size>1&&gsel.has(l.id)){
+      const ls=S.lessons.filter(x=>gsel.has(x.id)), n=ls.length;
+      const allAbs=ls.every(x=>x.absent);
+      showMenu(e.clientX,e.clientY,[
+        {label:allAbs?`欠席を取り消す`:`🚫 欠席（赤い斜線）`,fn:()=>{ ls.forEach(x=>x.absent=!allAbs); save(); renderShift(); }},
+        {label:`✂ 切り取り（振替する）`,fn:()=>setClipMulti("cut",ls)},
+        {label:`📄 コピー（追加授業）`,fn:()=>setClipMulti("copy",ls)},
+        {label:`<span style="display:inline-block;width:12px;height:12px;background:#ffe4ba;border:1px solid #999;vertical-align:-1px"></span> オレンジにする`,fn:()=>{ ls.forEach(l=>{ if(!isGrey(l)) l.mark=true; l.rechg=false; l.first={date:l.date,start:l.start,dur:l.dur}; }); save(); renderShift(); }},
+        {label:`<span style="display:inline-block;width:12px;height:12px;background:#fff;border:1px solid #999;vertical-align:-1px"></span> 変更なしにする（白）`,fn:()=>{ ls.forEach(l=>{ if(l.furikae&&l.orig) l.ghost={...l.orig}; Object.assign(l,{mark:false,orig:null,rechg:false,first:null,copied:false,addl:false,furikae:false,off:false,lines:null,printed:null}); }); save(); renderShift(); }},
+        {label:`🗑 削除`,fn:async()=>{ if(!await ask(`選択した${n}コマを削除しますか？`)) return; S.lessons=S.lessons.filter(x=>!gsel.has(x.id)); gsel.clear(); save(); renderShift(); }},
+      ]);
+      return;
+    }
     showMenu(e.clientX,e.clientY,[
       {label:l.absent?"欠席を取り消す":"🚫 欠席（赤い斜線）",fn:()=>{ l.absent=!l.absent; save(); renderShift(); }},
       {label:"✂ 切り取り（振替する）",fn:()=>setClip("cut",l)},
@@ -815,14 +888,14 @@ grid.addEventListener("contextmenu",e=>{
     return;
   }
   if(clip&&document.getElementById("lanes")){
-    const p=posFromEvent(e), src=S.lessons.find(x=>x.id===clip.id); if(!src) return;
+    const p=posFromEvent(e), srcs=clipSrcs(), src=srcs[0]; if(!src) return;
     showMenu(e.clientX,e.clientY,[
-      {label:`📋 ここに貼り付け（${esc(src.student)}・${t24(p.start)}〜）`,fn:()=>pasteAt(cur,p.start,p.lane)},
+      {label:`📋 ここに貼り付け（${srcs.length>1?srcs.length+"コマ":esc(src.student)}・${t24(p.start)}〜）`,fn:()=>pasteAt(cur,p.start,p.lane)},
       {label:"貼り付けをやめる",fn:()=>{ clip=null; renderShift(); }},
     ]);
   }
 });
-document.getElementById("pasteBtn").onclick=async()=>{ const src=clip&&S.lessons.find(x=>x.id===clip.id); if(src) pasteAt(cur,src.start,src.lane); };
+document.getElementById("pasteBtn").onclick=async()=>{ const srcs=clipSrcs(); if(srcs.length) pasteAt(cur,Math.min(...srcs.map(x=>x.start)),Math.min(...srcs.map(x=>+x.lane||0))); };
 document.getElementById("clipCancel").onclick=async()=>{ clip=null; renderShift(); };
 grid.addEventListener("click",e=>{
   const g=e.target.closest(".ghost"); if(!g) return;
