@@ -633,15 +633,15 @@ function sizeGrid(){
       to=Math.max(Math.ceil(Math.max(...all.map(o=>+o.start+ +o.dur))/30)*30,from+60);
     }
     VIEW={d:cur,from:from/60,to:to/60};
-    LANES_SHOWN=Math.min(S.settings.lanes,Math.max(used,3));
+    LANES_SHOWN=Math.min(S.settings.lanes,Math.max(used,6));
     const avail=(g&&g.parentElement?g.parentElement.clientWidth:window.innerWidth-30)-44-24-4;
-    LANEW=Math.max(38,Math.floor(avail/LANES_SHOWN));
+    LANEW=Math.max(38,Math.min(60,Math.floor(avail/LANES_SHOWN)));
     // 画面の高さはスマホ本体の画面サイズから決める（アプリ内で表示枠の高さが変わっても崩れないように）
     const sh=Math.min(window.screen&&window.screen.height||800, window.innerHeight>300?window.innerHeight:9999, 1000);
     let p=(sh-300)/Math.max(30,to-from);
     if(!isFinite(p)) p=2.4;
-    PPM=Math.max(1.6,Math.min(3.2,p));
-    TFS=Math.round(Math.min(15,Math.max(10,LANEW*0.3))); VFS=Math.round(Math.min(14,Math.max(9,LANEW*0.25)));
+    PPM=Math.max(1.6,Math.min(2.6,p));
+    TFS=Math.round(Math.min(13,Math.max(9,LANEW*0.26))); VFS=Math.round(Math.min(12,Math.max(8,LANEW*0.22)));
     if(g){ g.style.setProperty("--tfs",TFS+"px"); g.style.setProperty("--vfs",VFS+"px"); }
   }else{ LANES_SHOWN=S.settings.lanes; LANEW=84; PPM=2; TFS=16; VFS=13; if(g){ g.style.removeProperty("--tfs"); g.style.removeProperty("--vfs"); } }
 }
