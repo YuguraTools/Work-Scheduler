@@ -933,7 +933,7 @@ $("addBtn").onclick=()=>openEdit(null,{lane:0,start:dayCfg(cur).from*60+120});
 $("saveReg").onclick=async()=>{
   const w0=pd(cur).getDay(); const list0=memberList(cur);
   if(!list0.length) return say("この日にコマがありません。");
-  if(!await ask(`この日の ${list0.length} コマを、${WD[w0]}曜日のレギュラーシフトとして登録します。\n（これから先の、まだ開いていない${WD[w0]}曜日に自動で入ります）`)) return;
+  if(!await ask(`この日の ${list0.length} コマを、${WD[w0]}曜日のレギュラーシフトとして登録します。\n（これから先の${WD[w0]}曜日に入ります。すでに開いた日は、色・欠席のあるコマも含めてすべて新しいレギュラーで上書きします。「1つ戻す」で戻せます）`)) return;
   S.regular[w0]=list0; S.regularSince[w0]=cur;
   // 表示する時間帯もその曜日の標準として登録（まだ表示時間を個別に変えていない同じ曜日に反映）
   if(!S.regularCfg) S.regularCfg={};
@@ -941,14 +941,11 @@ $("saveReg").onclick=async()=>{
   for(const k of Object.keys(S.days)) if(k>cur&&pd(k).getDay()===w0) delete S.days[k];
   // すでに開いたことのある、これから先の同じ曜日にも反映する（カラー・欠席・お休みのある日はそのまま）
   const fut=[...new Set(S.lessons.filter(l=>l.date>cur&&pd(l.date).getDay()===w0).map(l=>l.date).concat(Object.keys(S.filled).filter(k=>k>cur&&pd(k).getDay()===w0)))].filter(k=>!S.holidays[k]).sort();
-  const safe=fut.filter(k=>!S.lessons.some(l=>(l.date===k&&(isGrey(l)||l.absent))||(l.orig&&l.orig.date===k)||(l.ghost&&l.ghost.date===k)));
-  const skipped=fut.filter(k=>!safe.includes(k));
   let msg=`${WD[w0]}曜日のレギュラーを登録しました。\n表示時間（${dc.from}時〜${dc.to}時）も${WD[w0]}曜日の標準にしました。`;
-  if(safe.length&&await ask(`これから先の${WD[w0]}曜日で、すでにコマが入っている ${safe.length} 日分（${safe.map(dShort).join("・")}）も、新しいレギュラーに入れ替えますか？`+(skipped.length?`\n（変更のある ${skipped.map(dShort).join("・")} はそのままにします）`:""))){
-    S.lessons=S.lessons.filter(l=>!safe.includes(l.date));
-    safe.forEach(k=>list0.forEach(r=>S.lessons.push(fromReg(k,r))));
-    msg+=`\n${safe.length} 日分も入れ替えました。`;
-  }
+  // すでに開いた同じ曜日は、色・欠席・お休みも含めてすべてレギュラーで上書きする（「1つ戻す」で元に戻せる）
+  S.lessons=S.lessons.filter(l=>!fut.includes(l.date)&&!(l.orig&&fut.includes(l.orig.date))&&!(l.ghost&&fut.includes(l.ghost.date)));
+  fut.forEach(k=>list0.forEach(r=>S.lessons.push(fromReg(k,r))));
+  if(fut.length) msg+=`\nすでに開いた${fut.length}日分を新しいレギュラーで上書きしました。`;
   save(); renderShift(); say(msg);
 };
 // その日の「通常の」メンバー（レギュラーと同じ形）を取り出す
