@@ -801,6 +801,7 @@ grid.addEventListener("contextmenu",e=>{
       {label:"📄 コピー（追加授業）",fn:()=>setClip("copy",l)},
       {label:'<span style="display:inline-block;width:12px;height:12px;background:#ffe4ba;border:1px solid #999;vertical-align:-1px"></span> オレンジにする',fn:()=>{ if(!isGrey(l)) l.mark=true; l.rechg=false; l.first={date:l.date,start:l.start,dur:l.dur}; save(); renderShift(); }},
       {label:'<span style="display:inline-block;width:12px;height:12px;background:#fff;border:1px solid #999;vertical-align:-1px"></span> 変更なしにする（白・お知らせから外す）',fn:()=>{ if(l.furikae&&l.orig) l.ghost={...l.orig}; Object.assign(l,{mark:false,orig:null,rechg:false,first:null,copied:false,addl:false,furikae:false,off:false,lines:null,printed:null}); save(); renderShift(); }},
+      {label:"🗑 削除",fn:async()=>{ if(!await ask(`${l.student} のコマを削除しますか？`)) return; S.lessons=S.lessons.filter(x=>x!==l); save(); renderShift(); }},
     ]);
     return;
   }
