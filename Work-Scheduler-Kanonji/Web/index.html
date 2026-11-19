@@ -271,7 +271,6 @@ body.ro .ro-badge{display:inline-block}
     <label>日付</label><input type="date" id="fDate">
     <label>開始時刻</label><input type="time" id="fStart" step="300">
     <label>授業時間</label><select id="fDur"></select>
-    <label>列（席）</label><select id="fLane"></select>
     <label></label><label><input type="checkbox" id="fAbs"> 欠席（赤い斜線）</label>
     <label></label><label><input type="checkbox" id="fOff"> お休み（振替日未定・お知らせを出す）</label>
     <label></label><label><input type="checkbox" id="fMark"> カラー（オレンジ）にしてお知らせ対象にする<br><span class="note">（振替で新しく追加したコマなど）</span></label>
@@ -300,7 +299,6 @@ body.ro .ro-badge{display:inline-block}
   <h3>設定</h3>
   <div class="form">
     <label>講師の候補</label><div><input type="text" id="sTeachers" style="width:100%"><div class="note">入力欄に候補として出す名前（「、」区切り・空でもOK）</div></div>
-    <label>列（席）の数</label><input type="number" id="sLanes" min="1" max="20">
     <label>授業日</label><div id="sWork"></div>
     <label>標準の表示時間</label><div><select id="sFrom"></select> 〜 <select id="sTo"></select></div>
     <label>お知らせの時刻</label><select id="sFmt"><option value="24">19:00 形式</option><option value="12">午後7:00 形式</option></select>
@@ -862,16 +860,23 @@ const $=id=>document.getElementById(id);
   let h=""; for(let i=8;i<=23;i++) h+=`<option value="${i}">${i}時</option>`;
   ["fromH","toH","sFrom","sTo"].forEach(id=>$(id).innerHTML=h);
 })();
+// 指定の日時で空いている列を探す（希望の列が空いていればそのまま、なければ左から空いている列）
+function freeLane(date,start,dur,prefer,self){
+  const n=S.settings.lanes, busy=k=>S.lessons.some(o=>o!==self&&o.date===date&&+o.lane===k&&o.start<start+dur&&start<o.start+o.dur);
+  if(prefer>=0&&prefer<n&&!busy(prefer)) return prefer;
+  for(let k=0;k<n;k++) if(!busy(k)) return k;
+  return Math.max(0,Math.min(n-1,prefer||0));
+}
+let editLane=0;
 function openEdit(l,pre){
   editing=l;
-  const n=S.settings.lanes; let lo=""; for(let i=0;i<n;i++) lo+=`<option value="${i}">${i+1}列目</option>`; $("fLane").innerHTML=lo;
   const ts=[...new Set([...S.settings.teachers,...S.lessons.map(x=>x.teacher).filter(Boolean)])];
   $("teacherList").innerHTML=ts.map(t=>`<option value="${esc(t)}">`).join("");
   $("schoolList").innerHTML=[...new Set(S.lessons.map(x=>x.school).filter(Boolean))].map(t=>`<option value="${esc(t)}">`).join("");
   const x=l||{teacher:"",student:"",school:"",grade:"",subject:"",date:cur,start:pre?.start??19*60,dur:60,lane:pre?.lane??0,off:false,mark:false};
   $("editTitle").textContent=l?"コマの編集":"コマの追加";
   $("fTeacher").value=x.teacher||""; $("fStudent").value=x.student; $("fSchool").value=x.school; $("fGrade").value=x.grade; $("fSubject").value=x.subject;
-  $("fDate").value=x.date; $("fStart").value=t24(x.start).padStart(5,"0"); $("fDur").value=x.dur; $("fLane").value=Math.min(x.lane,n-1);
+  $("fDate").value=x.date; $("fStart").value=t24(x.start).padStart(5,"0"); $("fDur").value=x.dur; editLane=+x.lane||0;
   $("fOff").checked=!!x.off; $("fAbs").checked=!!x.absent; $("fMark").checked=!!x.mark;
   $("origInfo").innerHTML=l&&l.orig?`<div class="origbox">変更前：${dJ(l.orig.date)} ${t24(l.orig.start)}〜${t24(l.orig.start+l.orig.dur)}</div>`:"";
   $("dDelete").style.display=l?"":"none"; $("dCut").style.display=$("dCopy").style.display=l?"":"none";
@@ -881,7 +886,8 @@ function openEdit(l,pre){
 $("dCancel").onclick=()=>dlg.close();
 $("dOk").onclick=async()=>{
   const v={teacher:$("fTeacher").value.trim(),student:$("fStudent").value.trim(),school:$("fSchool").value.trim(),grade:$("fGrade").value.trim(),subject:$("fSubject").value.trim()};
-  const tp={date:$("fDate").value||cur,start:hm($("fStart").value||"19:00"),dur:+$("fDur").value,lane:+$("fLane").value};
+  const tp={date:$("fDate").value||cur,start:hm($("fStart").value||"19:00"),dur:+$("fDur").value};
+  tp.lane=freeLane(tp.date,tp.start,tp.dur,editLane,editing);
   const off=$("fOff").checked, mark=$("fMark").checked, absent=$("fAbs").checked;
   if(editing){
     const l=editing;
@@ -1326,7 +1332,7 @@ $("fileLoad").onchange=e=>{
 // ---------- 設定 ----------
 const sd=$("setDlg");
 $("btnSettings").onclick=async()=>{
-  const s=S.settings; $("sWork").innerHTML=WD.map((w,i)=>`<label style="margin-right:8px"><input type="checkbox" value="${i}" ${s.workdays.includes(i)?"checked":""}> ${w}</label>`).join(""); $("sTeachers").value=s.teachers.join("、"); $("sLanes").value=s.lanes; $("sFrom").value=s.from; $("sTo").value=s.to; $("sFmt").value=s.fmt; $("sHon").value=s.hon; $("sClosing").value=s.closing; $("sReason").value=s.reason; $("sLHead").value=s.lineHead; $("sLFoot").value=s.lineFoot; showStoreInfo(); sd.showModal();
+  const s=S.settings; $("sWork").innerHTML=WD.map((w,i)=>`<label style="margin-right:8px"><input type="checkbox" value="${i}" ${s.workdays.includes(i)?"checked":""}> ${w}</label>`).join(""); $("sTeachers").value=s.teachers.join("、"); $("sFrom").value=s.from; $("sTo").value=s.to; $("sFmt").value=s.fmt; $("sHon").value=s.hon; $("sClosing").value=s.closing; $("sReason").value=s.reason; $("sLHead").value=s.lineHead; $("sLFoot").value=s.lineFoot; showStoreInfo(); sd.showModal();
 };
 function showStoreInfo(){
   if(!IS_APP) return;
@@ -1344,7 +1350,6 @@ $("sClose").onclick=async()=>{
   const s=S.settings;
   s.workdays=[...document.querySelectorAll("#sWork input:checked")].map(i=>+i.value);
   { s.teachers=$("sTeachers").value.split(/[、,，\s]+/).map(x=>x.trim()).filter(Boolean); }
-  s.lanes=Math.max(1,Math.min(20,+$("sLanes").value||10));
   const f=+$("sFrom").value,t=+$("sTo").value; if(t>f){s.from=f;s.to=t}
   s.fmt=$("sFmt").value; s.hon=$("sHon").value; s.closing=$("sClosing").value; s.reason=$("sReason").value; s.lineHead=$("sLHead").value; s.lineFoot=$("sLFoot").value;
   save(); sd.close(); renderShift(); if(!$("tab-notice").hidden) renderNotice();
