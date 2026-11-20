@@ -763,6 +763,14 @@ function renderCal(){
   document.getElementById("calNext").onclick=()=>mv(1);
   box.querySelectorAll(".d").forEach(b=>b.onclick=()=>{ cur=b.dataset.d; renderShift(); });
 }
+// カレンダーの上でマウスホイールを回すと、月が切り替わる
+let calWheelT=0;
+document.getElementById("calBox").addEventListener("wheel",e=>{
+  e.preventDefault();
+  const t=Date.now(); if(t-calWheelT<120) return; calWheelT=t;
+  const [y,m]=calYM.split("-").map(Number), d=new Date(y,m-1+(e.deltaY>0?1:-1),1);
+  calYM=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`; renderCal();
+},{passive:false});
 function renderShift(){
   autoFill(cur); syncDayGrades(cur); updateBadge(); sizeGrid();
   renderTitle(document.getElementById("titleBox"),cur);
@@ -1305,7 +1313,6 @@ $("saveReg").onclick=async()=>{
 $("confirmDay").onclick=async()=>{
   const list=S.lessons.filter(l=>l.date===cur&&(l.mark||l.orig));
   if(!list.length) return say("この日にカラー（変更あり）のコマはありません。");
-  if(!await ask(`${list.length} コマのカラーを外し、変更を確定します。`)) return;
   list.forEach(l=>{ if(l.furikae&&l.orig) l.ghost={...l.orig}; l.mark=false;l.copied=false;l.addl=false;l.rechg=false;l.first=null;l.furikae=false;l.orig=null;l.lines=null;l.printed=null}); save(); renderShift();
 };
 // その日の「通常の」メンバー（レギュラーと同じ形）を取り出す
