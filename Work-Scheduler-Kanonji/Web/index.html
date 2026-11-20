@@ -69,7 +69,7 @@ section{padding:14px}
 .ghost{z-index:0;position:absolute;border:2px dashed #999;background:repeating-linear-gradient(45deg,#f3f3f3 0 6px,#e4e4e4 6px 12px);font-size:12px;color:#444;padding:4px;overflow:hidden;cursor:pointer}
 .ghost b{display:block;font-size:13px}
 .ghost .abs{position:absolute;inset:0;pointer-events:none;background:linear-gradient(to top right,transparent calc(50% - 2px),#e00 calc(50% - 2px),#e00 calc(50% + 2px),transparent calc(50% + 2px))}
-.ghost.gprint{background:#fff}
+.blk .abs.k{background:linear-gradient(to top right,transparent calc(50% - 2px),#e00 calc(50% - 2px),#e00 calc(50% + 2px),transparent calc(50% + 2px))}
 /* お知らせ */
 .ntools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
 .ncard{background:#fff;border:1px solid #ddd;border-radius:8px;padding:10px 12px;margin-bottom:10px;display:flex;gap:12px}
@@ -645,6 +645,13 @@ function blkInner(l){
       <div class="v"><div style="--fs:${fit(l.student||"")}px">${esc(l.student).replace(/\s+/g,"<span style=\"display:inline-block;height:.3em\"></span>")}</div><div style="--fs:${fit(info)}px">${esc(info).replace(/\s+/g,"<span style=\"display:inline-block;height:.3em\"></span>")}</div></div>`;
 }
 let gsel=new Set(), gselDate=null; // 複数選択中のコマ
+// 振替した元の枠を、印刷用に「斜線つきの普通のコマ」として返す
+function ghostPseudo(d){
+  return S.lessons.map(l=>{
+    const o=l.ghost||(l.furikae&&l.orig); if(!o||o.date!==d||(l.date===d&&l.start===o.start&&l.lane===o.lane)) return null;
+    return {...l,date:d,start:o.start,dur:o.dur,lane:o.lane,absent:false,gslash:true,mark:false,orig:null,off:false,printed:null};
+  }).filter(Boolean);
+}
 let PRINTING=false; // 印刷用の描画中（振替済みの元の枠は、文字ではなく斜線にする）
 function gridHTML(d){
   const c=viewCfg(d), from=c.from*60, to=c.to*60, H=(to-from)*PPM, n=LANES_SHOWN, W=n*LANEW+(LANEW<100?24:40);
@@ -663,15 +670,15 @@ function gridHTML(d){
   S.lessons.forEach(l=>{
     const o=l.ghost||(l.furikae&&l.orig); if(!o||o.date!==d) return;
     if(l.date===d&&l.start===o.start&&l.lane===o.lane) return;
-    if(PRINTING){ bl+=`<div class="ghost gprint" style="left:${o.lane*LANEW+(LANEW<100?10:20)}px;top:${(o.start-from)*PPM}px;width:${LANEW-(LANEW<100?6:12)}px;height:${o.dur*PPM}px"><b>${esc(l.student)}</b><div class="abs"></div></div>`; return; }
-    bl+=`<div class="ghost" data-id="${l.id}" style="left:${o.lane*LANEW+(LANEW<100?10:20)}px;top:${(o.start-from)*PPM}px;width:${LANEW-(LANEW<100?6:12)}px;height:${o.dur*PPM}px"><b>${esc(l.student)}</b>お休み・振替済み<br>→ ${dShort(l.date)}<br>${t24(l.start)}〜</div>`;
+    if(PRINTING) return; // 印刷では、下で普通のコマとして斜線つきで描く
+    bl+=`<div class="ghost" data-id="${l.id}" style="left:${o.lane*LANEW+(LANEW<100?10:20)}px;top:${(o.start-from)*PPM}px;width:${LANEW-(LANEW<100?6:12)}px;height:${o.dur*PPM}px"><b>${esc(l.student)}</b>振替済み<br>→ ${dShort(l.date)}<br>${t24(l.start)}〜</div>`;
   });
-  day.forEach(l=>{
+  (PRINTING?[...day,...ghostPseudo(d)]:day).forEach(l=>{
     bl+=`<div class="blk ${isGrey(l)?"grey":""} ${clash.has(l.id)?"clash":""} ${clip&&clip.mode==="cut"&&(clip.ids||[clip.id]).includes(l.id)?"cutting":""} ${gsel.has(l.id)?"msel":""}" data-id="${l.id}" style="left:${l.lane*LANEW+(LANEW<100?10:20)}px;top:${(l.start-from)*PPM}px;width:${LANEW-(LANEW<100?6:12)}px;height:${l.dur*PPM}px">
       ${blkInner(l)}
       ${isGrey(l)&&!l.printed&&!l.noNotice?'<span class="udot"></span>':""}
       ${l.off?'<span class="off">お休み</span>':""}
-      ${l.absent?'<div class="abs"></div>':""}
+      ${l.absent?'<div class="abs"></div>':""}${l.gslash?'<div class="abs k"></div>':""}
       <div class="rzt"></div><div class="rz"></div></div>`;
   });
   if(S.holidays[d]) bl+=`<div class="holiday">お休み</div>`;
@@ -971,7 +978,17 @@ grid.addEventListener("contextmenu",e=>{
     ]);
     return;
   }
-  if(!document.getElementById("lanes")||e.target.closest(".ghost")) return;
+  const gh=e.target.closest(".ghost");
+  if(gh){
+    const gl=S.lessons.find(x=>x.id===gh.dataset.id); if(!gl) return;
+    const to=gl.orig||gl.ghost?`→ ${dShort(gl.date)} ${t24(gl.start)}`:"";
+    showMenu(e.clientX,e.clientY,[
+      {label:`↩ 変更前に戻す（${esc(gl.student)} ${to}）`,fn:()=>revertLesson(gl)},
+      {label:"振替先の日を開く",fn:()=>{ cur=gl.date; renderShift(); }},
+    ]);
+    return;
+  }
+  if(!document.getElementById("lanes")) return;
   const p=posFromEvent(e), srcs=clipSrcs(), src=srcs[0], items=[];
   items.push({label:"＋ コマを追加",fn:()=>openEdit(null,{lane:p.lane,start:Math.floor(p.start/30)*30})});
   if(clip&&src){
@@ -984,7 +1001,7 @@ document.getElementById("pasteBtn").onclick=async()=>{ const srcs=clipSrcs(); if
 document.getElementById("clipCancel").onclick=async()=>{ clip=null; renderShift(); };
 grid.addEventListener("click",e=>{
   const g=e.target.closest(".ghost"); if(!g) return;
-  const l=S.lessons.find(x=>x.id===g.dataset.id); if(l) openEdit(l);
+  const l=S.lessons.find(x=>x.id===g.dataset.id); if(l) openEdit(l,null,true);
 });
 grid.addEventListener("dblclick",e=>{
   if(e.target.closest(".blk,.ghost")||!canWrite) return;
@@ -1032,7 +1049,7 @@ function freeLane(date,start,dur,prefer,self){
   return Math.max(0,Math.min(n-1,prefer||0));
 }
 let editLane=0;
-function openEdit(l,pre){
+function openEdit(l,pre,fromGhost){
   editing=l;
   const x=l||{teacher:"",student:"",school:"",grade:"",subject:"",date:cur,start:pre?.start??19*60,dur:60,lane:pre?.lane??0,off:false,mark:false};
   fillPeopleSelects(x);
@@ -1040,7 +1057,7 @@ function openEdit(l,pre){
   $("fTeacher").value=x.teacher||""; $("fSubject").value=x.subject;
   $("fDate").value=x.date; refreshStudentOptions(x.student); $("fStart").value=t24(x.start).padStart(5,"0"); $("fDur").value=x.dur; editLane=+x.lane||0;
   document.querySelectorAll("#editDlg .tmRow").forEach(e=>e.style.display=l?"none":""); // 編集のときは、日付・時刻・時間はシフト表の操作で変える
-  $("fAbs").checked=!!(x.absent||x.off); $("editChecks").style.display=l?"contents":"none";
+  $("fAbs").checked=!!(x.absent||x.off); $("editChecks").style.display=l&&!fromGhost?"contents":"none"; // 振替済みの元の枠から開いたときは、欠席のチェックは出さない
   $("origInfo").innerHTML=l&&l.orig?`<div class="origbox">変更前：${dJ(l.orig.date)} ${t24(l.orig.start)}〜${t24(l.orig.start+l.orig.dur)}</div>`:"";
   $("dDelete").style.display=l?"":"none"; $("dCut").style.display=$("dCopy").style.display=l?"":"none";
   $("dRevert").style.display=l&&l.orig?"":"none";
@@ -1080,10 +1097,14 @@ $("dDelete").onclick=async()=>{
 };
 $("dCut").onclick=async()=>{ if(editing){ const l=editing; dlg.close(); setClip("cut",l); } };
 $("dCopy").onclick=async()=>{ if(editing){ const l=editing; dlg.close(); setClip("copy",l); } };
+// 振替・移動したコマを、変更前の日時に戻す
+function revertLesson(l){
+  if(l.orig) Object.assign(l,{date:l.orig.date,start:l.orig.start,dur:l.orig.dur,lane:l.orig.lane});
+  l.orig=null; l.rechg=false; l.first=null; l.furikae=false; l.ghost=null; l.lines=null; l.printed=null; save(); renderShift();
+}
 $("dRevert").onclick=async()=>{
   const l=editing; if(!l||!l.orig) return;
-  Object.assign(l,{date:l.orig.date,start:l.orig.start,dur:l.orig.dur,lane:l.orig.lane});
-  l.orig=null; l.rechg=false; l.first=null; l.furikae=false; l.ghost=null; l.lines=null; l.printed=null; save(); dlg.close(); renderShift();
+  dlg.close(); revertLesson(l);
 };
 
 // ---------- 生徒・先生・学校の登録 ----------
@@ -1281,6 +1302,12 @@ $("saveReg").onclick=async()=>{
   S.lessons=S.lessons.filter(l=>!fut.includes(l.date)&&!(l.orig&&fut.includes(l.orig.date))&&!(l.ghost&&fut.includes(l.ghost.date)));
   fut.forEach(k=>{ list0.forEach(r=>S.lessons.push(fromReg(k,r))); syncDayGrades(k); });  save(); renderShift(); say(msg);
 };
+$("confirmDay").onclick=async()=>{
+  const list=S.lessons.filter(l=>l.date===cur&&(l.mark||l.orig));
+  if(!list.length) return say("この日にカラー（変更あり）のコマはありません。");
+  if(!await ask(`${list.length} コマのカラーを外し、変更を確定します。`)) return;
+  list.forEach(l=>{ if(l.furikae&&l.orig) l.ghost={...l.orig}; l.mark=false;l.copied=false;l.addl=false;l.rechg=false;l.first=null;l.furikae=false;l.orig=null;l.lines=null;l.printed=null}); save(); renderShift();
+};
 // その日の「通常の」メンバー（レギュラーと同じ形）を取り出す
 function memberList(d){
   const pick=l=>{ const p=l.orig||l; return {lane:p.lane,start:p.start,dur:p.dur,teacher:l.teacher,student:l.student,school:l.school,grade:l.grade,subject:l.subject} };
@@ -1299,12 +1326,6 @@ $("holiday").onclick=async()=>{
   if(!await ask(`${dJ(cur)} をお休みにします。`+(n?`\nこの日の ${n} コマはすべて消えます。`:""))) return;
   S.lessons=S.lessons.filter(l=>l.date!==cur);
   S.holidays[cur]=1; S.filled[cur]=1; save(); renderShift();
-};
-$("confirmDay").onclick=async()=>{
-  const list=S.lessons.filter(l=>l.date===cur&&(l.mark||l.orig));
-  if(!list.length) return say("この日にカラー（変更あり）のコマはありません。");
-  if(!await ask(`${list.length} コマのカラーを外し、変更を確定します。`)) return;
-  list.forEach(l=>{ if(l.furikae&&l.orig) l.ghost={...l.orig}; l.mark=false;l.copied=false;l.addl=false;l.rechg=false;l.first=null;l.furikae=false;l.orig=null;l.lines=null;l.printed=null}); save(); renderShift();
 };
 
 // ---------- お知らせ ----------
@@ -1503,14 +1524,7 @@ async function dayCanvas(d){
     if(major){ c.font=`52px ${NFONT}`; c.fillStyle="#111"; c.textAlign="right"; c.fillText(t12(t),m+aw-16,y+18); c.textAlign="left"; }
   }
   const tf=Math.min(46,lw*0.2), vf=Math.min(40,lw*0.17);
-  S.lessons.forEach(l=>{
-    const o=l.ghost||(l.furikae&&l.orig); if(!o||o.date!==d||(l.date===d&&l.start===o.start&&l.lane===o.lane)) return;
-    const gx=m+aw+o.lane*lw+lw*0.08, gy=top+(o.start-from)*ppm, gw2=lw*0.84, gh2=o.dur*ppm;
-    c.setLineDash([14,10]); c.strokeStyle="#888"; c.lineWidth=4; c.strokeRect(gx,gy,gw2,gh2); c.setLineDash([]);
-    c.fillStyle="#444"; c.font=`bold ${tf*0.8}px ${MFONT}`; c.fillText(l.student||"",gx+10,gy+tf);
-    c.strokeStyle="#e00"; c.lineWidth=8; c.beginPath(); c.moveTo(gx,gy+gh2); c.lineTo(gx+gw2,gy); c.stroke(); // 振替済みの元の枠は斜線
-  });
-  S.lessons.filter(l=>l.date===d).forEach(l=>{
+  [...S.lessons.filter(l=>l.date===d),...ghostPseudo(d)].forEach(l=>{
     const bx=m+aw+l.lane*lw+lw*0.08, by=top+(l.start-from)*ppm, bw=lw*0.84, bh=l.dur*ppm;
     c.fillStyle=isGrey(l)?"#ffe4ba":"#fff"; c.fillRect(bx,by,bw,bh);
     c.strokeStyle="#111"; c.lineWidth=5; c.strokeRect(bx,by,bw,bh);
@@ -1523,6 +1537,7 @@ async function dayCanvas(d){
     c.textAlign="left";
     if(l.off){ c.font=`bold 30px ${NFONT}`; c.fillStyle="#555"; c.fillText("お休み",bx+bw-110,by+bh-14); }
     if(l.absent){ c.strokeStyle="#e00"; c.lineWidth=8; c.beginPath(); c.moveTo(bx,by); c.lineTo(bx+bw,by+bh); c.stroke(); }
+    if(l.gslash){ c.strokeStyle="#e00"; c.lineWidth=8; c.beginPath(); c.moveTo(bx,by+bh); c.lineTo(bx+bw,by); c.stroke(); } // 振替済みの元の枠は黒い斜線
   });
   if(S.holidays[d]){ c.fillStyle="rgba(255,255,255,.7)"; c.fillRect(m+aw,top,gw,gh); c.font=`900 400px ${NFONT}`; c.fillStyle="#e33"; c.textAlign="center"; c.fillText("お休み",m+aw+gw/2,top+gh/2+140); c.textAlign="left"; }
   return [cv];
