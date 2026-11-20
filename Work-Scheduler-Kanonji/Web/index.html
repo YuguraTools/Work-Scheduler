@@ -27,6 +27,7 @@ select,input{font:inherit;font-size:14px;padding:4px 6px;border:1px solid #bbb;b
 section{padding:14px}
 .sheet{background:#fff;padding:16px 20px 24px;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,.08);display:inline-block;min-width:100%}
 .dayhead{display:flex;align-items:flex-end;gap:24px;flex-wrap:wrap}
+.dayhead .nav{margin-left:auto}
 .title{display:flex;align-items:baseline;gap:2px;line-height:1}
 .title .wd{font-size:64px;font-weight:900}
 .title .wd.sat{color:var(--blue)} .title .wd.sun{color:#e33}
@@ -100,6 +101,16 @@ dialog h3{margin:0 0 12px}
 #printArea .page:last-child{break-after:auto;page-break-after:auto}
 #printArea .daypage{width:297mm;height:210mm;padding:8mm;overflow:hidden;break-after:page;page-break-after:always}
 #printArea .daypage:last-child{break-after:auto;page-break-after:auto}
+.pform{display:flex;flex-wrap:wrap;gap:6px}
+.pform input{flex:1 1 140px;min-width:0}
+.plist{max-height:50vh;overflow:auto;border:1px solid #dde3ea;border-radius:8px;margin-bottom:10px}
+.plist .grp{position:sticky;top:0;background:#eaf5fd;font-weight:700;padding:5px 10px;border-bottom:1px solid #cfe6f5}
+.plist .row{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid #eef1f5}
+.plist .row .nm{flex:1;min-width:0}
+.plist .row .nm small{color:#777;margin-left:6px}
+.plist .row .gr{color:#555;font-size:13px}
+.plist .empty{padding:16px;color:#888;text-align:center}
+.plist .row.editing{background:#fff6dd}
 .pcal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
 .pcal-head b{font-size:18px}
 .pcal-head button{padding:3px 10px}
@@ -219,6 +230,7 @@ body.ro .ro-badge{display:inline-block}
       <button data-tab="notice" class="ed">お知らせ印刷 <span id="badge"></span></button>
     </div>
     <div class="right"><span id="bkInfo" class="note ed pc" title="毎晩23:59にGoogleドライブ「湯口塾 詫間シフトバックアップ」へ自動保存" hidden></span><button class="ed" id="btnBackup" title="今の状態をGoogleドライブ「湯口塾 詫間シフトバックアップ」に保存" hidden>🗂 今すぐバックアップ</button><span id="status" class="note"></span>
+      <button id="btnPeople" class="ed">👥 生徒・先生</button>
       <button class="ed" id="btnUndo" title="直前の操作を取り消す（Ctrl+Z）" disabled>↶ 1つ戻す</button>
       <button class="pc" id="btnSave" title="データをファイルに保存（バックアップ）">💾 ファイルに保存</button>
       <label class="btn ed pc" title="保存したファイルを読み込む">📂 読込<input type="file" id="fileLoad" accept=".json,application/json" hidden></label>
@@ -232,9 +244,6 @@ body.ro .ro-badge{display:inline-block}
       <div class="dayhead">
         <div class="title" id="titleBox"></div>
         <div class="nav">
-          <button id="prev">◀<span class="pc"> 前の授業日</span></button>
-          <div class="datebox"><input type="date" id="datePick"><button id="today">今日</button></div>
-          <button id="next"><span class="pc">次の授業日 </span>▶</button>
           <button id="toolToggle" class="sp">☰ 操作</button>
           <span class="ed tl" style="margin-left:8px">表示 <select id="fromH"></select>〜<select id="toH"></select></span>
         </div>
@@ -246,7 +255,7 @@ body.ro .ro-badge{display:inline-block}
         <button class="ed" id="confirmDay">この日のカラーを外す（確定）</button>
       </div>
       <div class="nav ed" id="clipBar" style="margin-top:8px" hidden><span id="clipInfo"></span><button id="pasteBtn" class="primary">📋 この日に貼り付け</button><button id="clipCancel">やめる</button></div>
-      <div class="mainrow"><div id="grid" class="grid"></div><div class="side"><aside id="calBox"></aside>
+      <div class="mainrow"><div id="grid" class="grid"></div><div class="side"><button id="today" style="width:100%;margin-bottom:8px">今日に移動</button><aside id="calBox"></aside>
         <div class="colorLegend">
           <div class="lg-title">コマの色</div>
           <div class="lg-row"><span class="lg-sw" style="background:#ffe4ba"></span><div><b>オレンジ</b><br>日時を変えたコマ（自動）</div></div>
@@ -304,10 +313,10 @@ body.ro .ro-badge{display:inline-block}
   <h3 id="editTitle">コマの編集</h3>
   <div id="origInfo"></div>
   <div class="form">
-    <label>講師</label><input type="text" id="fTeacher" list="teacherList" placeholder="講師名を入力">
-    <label>生徒名</label><input type="text" id="fStudent" placeholder="例：河原 茜音">
-    <label>学校</label><input type="text" id="fSchool" list="schoolList" placeholder="例：観音寺">
-    <label>学年</label><input type="text" id="fGrade" placeholder="例：1">
+    <label>講師</label><select id="fTeacher"></select>
+    <label>生徒名</label><select id="fStudent"></select>
+    <label>学校</label><input type="text" id="fSchool" readonly placeholder="生徒を選ぶと入ります">
+    <label>学年</label><input type="text" id="fGrade" readonly placeholder="生徒を選ぶと入ります">
     <label>教科</label><input type="text" id="fSubject" placeholder="例：数 / 英 / 数理">
     <label>日付</label><input type="date" id="fDate">
     <label>開始時刻</label><input type="time" id="fStart" step="300">
@@ -321,13 +330,37 @@ body.ro .ro-badge{display:inline-block}
     <div><button id="dDelete" class="danger">削除</button><button id="dRevert">変更前に戻す</button><button id="dCut">✂ 切り取り</button><button id="dCopy">📄 コピー</button></div>
     <div><button id="dCancel">キャンセル</button><button id="dOk" class="primary">保存</button></div>
   </div>
-  <datalist id="teacherList"></datalist><datalist id="schoolList"></datalist>
+  <div class="note" style="margin-top:6px">生徒・講師は、右上の「👥 生徒・先生」で登録した中から選びます。</div>
+</dialog>
+
+<dialog id="pplDlg" style="width:min(760px,96vw)">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+    <h3 id="ppTitle" style="margin:0"></h3>
+    <div style="display:flex;gap:6px"><button id="ppBack" hidden>◀ 生徒に戻る</button><button id="ppSchools">🏫 学校の管理</button><button id="ppTeachers">👤 先生の管理</button></div>
+  </div>
+  <div id="ppBody"></div>
+  <div class="dlgbtns"><div></div><div><button id="ppClose">閉じる</button></div></div>
+</dialog>
+
+<dialog id="pnFormDlg" style="width:min(420px,96vw)">
+  <h3 id="pnfTitle"></h3>
+  <div class="form"><label id="pnfLabel"></label><input type="text" id="pnfName"></div>
+  <div class="dlgbtns"><div></div><div><button id="pnfCancel">キャンセル</button><button id="pnfSave" class="primary">追加</button></div></div>
+</dialog>
+
+<dialog id="stFormDlg" style="width:min(420px,96vw)">
+  <h3 id="stfTitle">生徒の追加</h3>
+  <div class="form">
+    <label>学校</label><select id="stfSchool"></select>
+    <label>生徒名</label><input type="text" id="stfName" placeholder="例：河原 茜音">
+    <label>学年</label><select id="stfGrade"><option value="1年">1年</option><option value="2年">2年</option><option value="3年">3年</option></select>
+  </div>
+  <div class="dlgbtns"><div></div><div><button id="stfCancel">キャンセル</button><button id="stfSave" class="primary">追加</button></div></div>
 </dialog>
 
 <dialog id="setDlg">
   <h3>設定</h3>
   <div class="form">
-    <label>講師の候補</label><div><input type="text" id="sTeachers" style="width:100%"><div class="note">入力欄に候補として出す名前（「、」区切り・空でもOK）</div></div>
     <label>授業日</label><div id="sWork"></div>
     <label>標準の表示時間</label><div><select id="sFrom"></select> 〜 <select id="sTo"></select></div>
     <label>お知らせの時刻</label><select id="sFmt"><option value="24">19:00 形式</option><option value="12">午後7:00 形式</option></select>
@@ -388,6 +421,10 @@ function emptyS(){ return {settings:{workdays:[1,2,3,4,5,6],lanes:12,from:17,to:
 function normalize(){
   const d=emptyS();
   S.settings={...d.settings,...(S.settings||{})};
+  if(!Array.isArray(S.students)) S.students=[];
+  S.students.forEach(x=>{ x.grade=normGrade(x.grade); if(x.gradeFY==null) x.gradeFY=curFY(); });
+  if(!Array.isArray(S.schools)) S.schools=[...new Set([...S.students.map(x=>x.school),...(S.lessons||[]).map(x=>x.school)].map(x=>(x||"").trim()).filter(Boolean))].map(name=>({id:uid(),name,kana:""}));
+  if(!Array.isArray(S.teachers)) S.teachers=(S.settings.teachers||[]).map(name=>({id:uid(),name,kana:""}));
   for(const k of ["days","regular","regularCfg","regularSince","filled","holidays","extra","lineNames"]) if(!S[k]) S[k]={};
   if(!S.lessons) S.lessons=[];
   if((+S.settings.lanes||0)<12) S.settings.lanes=12; // 1人分の幅を狭くして12列に
@@ -630,7 +667,7 @@ function fromReg(d,r){ return {id:uid(),date:d,...r,mark:false,off:false,orig:nu
 function autoFill(d){
   if(S.filled[d]||(CLOUD&&!loaded)) return;
   const has=S.lessons.some(l=>l.date===d);
-  const reg=S.regular[pd(d).getDay()];
+  const reg=regForDate(d);
   if(!has&&isWork(d)&&reg&&reg.length) reg.forEach(r=>S.lessons.push(fromReg(d,r)));
   if(has||(reg&&reg.length)){ S.filled[d]=1; lastJSON=JSON.stringify(S); if(canWrite&&(!CLOUD||loaded)) persist(); }
 }
@@ -693,7 +730,7 @@ function renderCal(){
   for(let dd=1;dd<=days;dd++){
     const ds=`${calYM}-${String(dd).padStart(2,"0")}`, w=pd(ds).getDay();
     // まだ開いていない授業日は、開いたときに自動で入るレギュラーのコマ数を表示する（レギュラーに登録した日の次の週から）
-    if(!cnt[ds]&&!S.filled[ds]&&!S.holidays[ds]&&isWork(ds)&&ds>((S.regularSince||{})[w]||today)){ const reg=S.regular[w]; if(reg&&reg.length) cnt[ds]=reg.length; }
+    if(!cnt[ds]&&!S.filled[ds]&&!S.holidays[ds]&&isWork(ds)&&ds>((S.regularSince||{})[w]||today)){ const reg=regForDate(ds); if(reg&&reg.length) cnt[ds]=reg.length; }
     const work=isWork(ds)||!!S.extra[ds]||!!cnt[ds];
     const cls=["d",work?"work":"off",w===0?"sun":w===6?"sat":"",ds===today?"today":"",ds===cur?"sel":"",chg[ds]?"chg":""].join(" ");
     h+=`<button class="${cls}" data-d="${ds}">${dd}${S.holidays[ds]?'<span class="hol">休</span>':""}${unp[ds]?'<span class="dot"></span>':""}${cnt[ds]?`<span class="n">${cnt[ds]}コマ</span>`:""}</button>`;
@@ -706,15 +743,16 @@ function renderCal(){
   box.querySelectorAll(".d").forEach(b=>b.onclick=()=>{ cur=b.dataset.d; renderShift(); });
 }
 function renderShift(){
-  autoFill(cur); updateBadge(); sizeGrid();
+  autoFill(cur); syncDayGrades(cur); updateBadge(); sizeGrid();
   renderTitle(document.getElementById("titleBox"),cur);
-  document.getElementById("datePick").value=cur;
   document.getElementById("titleBox").insertAdjacentHTML("beforeend",isWork(cur)?"":'<span style="font-size:14px;color:#c00;margin-left:12px">※授業日ではありません</span>');
   const c=dayCfg(cur);
   document.getElementById("fromH").value=c.from;
   document.getElementById("toH").value=c.to;
   if(gselDate!==cur){ gsel.clear(); gselDate=cur; }
-  grid.innerHTML=gridHTML(cur).html; updateClipBar(); renderCal();
+  const gh=gridHTML(cur); grid.innerHTML=gh.html; updateClipBar(); renderCal();
+  // 「表示 ○時〜○時」を、シフト表の横線の右端に合わせる
+  const dh=document.querySelector(".dayhead"); if(dh){ dh.style.width=window.innerWidth<700?"":gh.W+"px"; }
   const hb=document.getElementById("holiday");
   hb.textContent=S.holidays[cur]?"お休みを解除":"この日をお休み";
 }
@@ -980,10 +1018,8 @@ function freeLane(date,start,dur,prefer,self){
 let editLane=0;
 function openEdit(l,pre){
   editing=l;
-  const ts=[...new Set([...S.settings.teachers,...S.lessons.map(x=>x.teacher).filter(Boolean)])];
-  $("teacherList").innerHTML=ts.map(t=>`<option value="${esc(t)}">`).join("");
-  $("schoolList").innerHTML=[...new Set(S.lessons.map(x=>x.school).filter(Boolean))].map(t=>`<option value="${esc(t)}">`).join("");
   const x=l||{teacher:"",student:"",school:"",grade:"",subject:"",date:cur,start:pre?.start??19*60,dur:60,lane:pre?.lane??0,off:false,mark:false};
+  fillPeopleSelects(x);
   $("editTitle").textContent=l?"コマの編集":"コマの追加";
   $("fTeacher").value=x.teacher||""; $("fStudent").value=x.student; $("fSchool").value=x.school; $("fGrade").value=x.grade; $("fSubject").value=x.subject;
   $("fDate").value=x.date; $("fStart").value=t24(x.start).padStart(5,"0"); $("fDur").value=x.dur; editLane=+x.lane||0;
@@ -993,6 +1029,10 @@ function openEdit(l,pre){
   $("dRevert").style.display=l&&l.orig?"":"none";
   dlg.showModal();
 }
+$("fStudent").addEventListener("change",()=>{
+  const st=S.students.find(x=>x.name===$("fStudent").value);
+  if(st){ $("fSchool").value=st.school||""; $("fGrade").value=gradeShow(st,$("fDate").value||cur)||""; }
+});
 $("dCancel").onclick=()=>dlg.close();
 $("dOk").onclick=async()=>{
   const v={teacher:$("fTeacher").value.trim(),student:$("fStudent").value.trim(),school:$("fSchool").value.trim(),grade:$("fGrade").value.trim(),subject:$("fSubject").value.trim()};
@@ -1026,12 +1066,166 @@ $("dRevert").onclick=async()=>{
   l.orig=null; l.rechg=false; l.first=null; l.furikae=false; l.ghost=null; l.lines=null; l.printed=null; save(); dlg.close(); renderShift();
 };
 
+// ---------- 生徒・先生・学校の登録 ----------
+// あいうえお順：カタカナもひらがなとして並べる
+const kanaKey=o=>(o.name||"").trim().normalize("NFKC").replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60));
+// 学年の若い順（小→中→高→大、数字の小さい順）。数字がなければ最後
+// 学年：全角の数字は半角にし、数字だけなら「年」をつける（1 → 1年）
+function normGrade(g){
+  g=String(g||"").trim().replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0));
+  return /^\d+$/.test(g)?g+"年":g;
+}
+function gradeKey(g){
+  const t=String(g||"").normalize("NFKC"), m=t.match(/([小中高大])?\D*?(\d+)/);
+  if(!m) return 9999;
+  return ({"小":0,"中":1,"高":2,"大":3}[m[1]]??1)*100+(+m[2]);
+}
+const jaCmp=(a,b)=>a.localeCompare(b,"ja");
+const bySort=arr=>[...arr].sort((a,b)=>jaCmp(kanaKey(a),kanaKey(b))||jaCmp(a.name,b.name));
+const schoolOrder=()=>bySort(S.schools).map(x=>x.name);
+const todayS=()=>ymd(new Date());
+const visibleStudents=()=>S.students.filter(x=>!graduated(x,todayS()));
+function studentsSorted(d){ d=d||cur;
+  const ord=schoolOrder(), idx=n=>{ const i=ord.indexOf(n); return i<0?999:i; };
+  return S.students.filter(x=>!graduated(x,d)).sort((a,b)=>idx(a.school)-idx(b.school)||gradeKey(gradeShow(a,d))-gradeKey(gradeShow(b,d))||jaCmp(kanaKey(a),kanaKey(b)));
+}
+// コマの編集画面：登録した生徒・講師から選ぶ
+function fillPeopleSelects(x){
+  const opt=(v,t)=>`<option value="${esc(v)}">${esc(t)}</option>`;
+  let t=opt("","（選んでください）")+bySort(S.teachers).map(o=>opt(o.name,o.name)).join("");
+  if(x.teacher&&!S.teachers.some(o=>o.name===x.teacher)) t+=opt(x.teacher,x.teacher+"（未登録）");
+  $("fTeacher").innerHTML=t;
+  let st=opt("","（選んでください）")+studentsSorted().map(o=>opt(o.name,`${o.name}（${o.school||"学校未設定"}${gradeShow(o,cur)?" "+gradeShow(o,cur):""}）`)).join("");
+  if(x.student&&!S.students.some(o=>o.name===x.student)) st+=opt(x.student,x.student+"（未登録）");
+  $("fStudent").innerHTML=st;
+}
+const pplDlg=$("pplDlg");
+let ppMode="students", ppEdit=null;
+const PP={
+  students:{title:"🎓 生徒の管理",arr:()=>S.students},
+  schools:{title:"🏫 学校の管理",arr:()=>S.schools},
+  teachers:{title:"👤 先生の管理",arr:()=>S.teachers},
+};
+function ppSetMode(m){
+  ppMode=m; ppEdit=null;
+  $("ppTitle").textContent=PP[m].title;
+  $("ppBack").hidden=m==="students"; $("ppSchools").hidden=m!=="students"; $("ppTeachers").hidden=m!=="students";
+  let f="";
+  if(m==="students"){
+    f=`<div class="pform"><button id="ppAdd" class="primary">＋ 生徒を追加</button></div>`;
+  }else{
+    f=`<div class="pform"><button id="ppAdd" class="primary">＋ ${m==="schools"?"学校":"先生"}を追加</button></div>`;
+  }
+  $("ppBody").innerHTML=f+'<div id="ppList" class="plist" style="margin-top:8px"></div>';
+  ppList();
+}
+function ppList(){
+  const m=ppMode, el=$("ppList"), ed=x=>x.id===ppEdit?"editing":"";
+  const btn='<button class="ppEdit">編集</button><button class="ppDel danger">削除</button>';
+  if(m==="students"){
+    const ord=schoolOrder(), groups={};
+    visibleStudents().forEach(x=>(groups[x.school||""]=groups[x.school||""]||[]).push(x));
+    const keys=Object.keys(groups).sort((a,b)=>{ const i=ord.indexOf(a),j=ord.indexOf(b); return (i<0?999:i)-(j<0?999:j); });
+    el.innerHTML=keys.length?keys.map(k=>`<div class="grp">${k?esc(k):"学校未設定"}（${groups[k].length}人）</div>`+[...groups[k]].sort((a,b)=>gradeKey(gradeShow(a,todayS()))-gradeKey(gradeShow(b,todayS()))||jaCmp(kanaKey(a),kanaKey(b))).map(x=>`<div class="row ${ed(x)}" data-id="${x.id}"><div class="nm">${esc(x.name)}</div><div class="gr">${esc(gradeShow(x,todayS())||"")}</div>${btn}</div>`).join("")).join(""):'<div class="empty">まだ生徒がいません。上の欄から登録してください。</div>';
+  }else{
+    const list=bySort(PP[m].arr()), label=m==="schools"?"学校":"先生";
+    el.innerHTML=list.length?list.map(x=>`<div class="row ${ed(x)}" data-id="${x.id}"><div class="nm">${esc(x.name)}</div>${m==="schools"?`<div class="gr">${visibleStudents().filter(s=>s.school===x.name).length}人</div>`:""}${btn}</div>`).join(""):`<div class="empty">まだ${label}が登録されていません。上の欄から登録してください。</div>`;
+  }
+}
+function ppReset(){ ppSetMode(ppMode); }
+$("btnPeople").onclick=()=>{ ppSetMode("students"); pplDlg.showModal(); };
+$("ppClose").onclick=()=>pplDlg.close();
+$("ppBack").onclick=()=>ppSetMode("students");
+$("ppSchools").onclick=()=>ppSetMode("schools");
+$("ppTeachers").onclick=()=>ppSetMode("teachers");
+// 生徒の追加・編集は別ウィンドウで行う
+// 学校・先生の追加・編集も別ウィンドウで行う
+const pnf=$("pnFormDlg");
+function openNameForm(x){
+  ppEdit=x?x.id:null;
+  const k=ppMode==="schools"?"学校":"先生";
+  $("pnfTitle").textContent=k+(x?"の編集":"の追加");
+  $("pnfLabel").textContent=ppMode==="schools"?"学校名":"先生の名前";
+  $("pnfName").placeholder=ppMode==="schools"?"例：観音寺":"";
+  $("pnfName").value=x?x.name:""; $("pnfSave").textContent=x?"保存":"追加";
+  pnf.showModal(); $("pnfName").focus();
+}
+$("pnfCancel").onclick=()=>pnf.close();
+pnf.addEventListener("close",()=>{ ppEdit=null; });
+$("pnfSave").onclick=async()=>{
+  const name=$("pnfName").value.trim(); if(!name) return say("名前を入力してください。");
+  const arr=PP[ppMode].arr();
+  if(ppMode==="schools"&&arr.some(x=>x.name===name&&x.id!==ppEdit)) return say("同じ名前の学校がすでにあります。");
+  const x=ppEdit&&arr.find(o=>o.id===ppEdit);
+  if(x){
+    if(ppMode==="schools"&&x.name!==name){ S.students.forEach(s=>{ if(s.school===x.name) s.school=name; }); S.lessons.forEach(l=>{ if(l.school===x.name) l.school=name; }); }
+    x.name=name;
+  }else arr.push({id:uid(),name});
+  save(); pnf.close(); ppReset();
+};
+const stf=$("stFormDlg");
+function openStudentForm(x){
+  ppEdit=x?x.id:null;
+  $("stfTitle").textContent=x?"生徒の編集":"生徒の追加";
+  $("stfSchool").innerHTML=bySort(S.schools).map(o=>`<option value="${esc(o.name)}">${esc(o.name)}</option>`).join("");
+  if(x) $("stfSchool").value=x.school;
+  const gs=$("stfGrade"); [...gs.querySelectorAll("option.extra")].forEach(o=>o.remove());
+  const xg=x?gradeShow(x,todayS()):"";
+  if(xg&&![...gs.options].some(o=>o.value===xg)) gs.insertAdjacentHTML("beforeend",`<option class="extra" value="${esc(xg)}">${esc(xg)}</option>`);
+  gs.value=xg||"1年";
+  $("stfName").value=x?x.name:"";
+  $("stfSave").textContent=x?"保存":"追加";
+  stf.showModal(); $("stfName").focus();
+}
+// カーソルを合わせてマウスホイールを回すと、選択肢が切り替わる
+["stfSchool","stfGrade"].forEach(id=>$(id).addEventListener("wheel",e=>{
+  e.preventDefault();
+  const sel=e.currentTarget, n=sel.selectedIndex+(e.deltaY>0?1:-1);
+  if(n>=0&&n<sel.options.length) sel.selectedIndex=n;
+},{passive:false}));
+// Enterで追加・保存
+[[stf,"stfSave"],[pnf,"pnfSave"]].forEach(([d,id])=>d.addEventListener("keydown",e=>{
+  if(e.key==="Enter"&&!e.isComposing&&e.target.closest("input,select")){ e.preventDefault(); $(id).click(); }
+}));
+$("stfCancel").onclick=()=>stf.close();
+stf.addEventListener("close",()=>{ ppEdit=null; });
+$("stfSave").onclick=async()=>{
+  const name=$("stfName").value.trim(); if(!name) return say("生徒名を入力してください。");
+  const school=$("stfSchool").value; if(!school) return say("学校を選んでください。");
+  const v={name,school,grade:$("stfGrade").value,gradeFY:curFY()};
+  const x=ppEdit&&S.students.find(o=>o.id===ppEdit);
+  if(x) Object.assign(x,v); else S.students.push({id:uid(),...v});
+  save(); stf.close(); ppReset();
+};
+$("ppBody").addEventListener("click",async e=>{
+  const t=e.target;
+  if(t.id==="ppAdd"&&ppMode!=="students"){ openNameForm(null); return; }
+  if(t.id==="ppAdd"){
+    if(!S.schools.length){
+      if(await ask("学校が登録されていません。"+String.fromCharCode(10)+"先に学校を登録してください。"+String.fromCharCode(10)+"学校の管理を開きますか？")) ppSetMode("schools");
+      return;
+    }
+    openStudentForm(null); return;
+  }
+  const row=t.closest(".row"); if(!row) return;
+  const arr=PP[ppMode].arr(), x=arr.find(o=>o.id===row.dataset.id); if(!x) return;
+  if(t.classList.contains("ppEdit")){
+    if(ppMode==="students") return openStudentForm(x);
+    return openNameForm(x);
+  }else if(t.classList.contains("ppDel")){
+    if(ppMode==="schools"){
+      const n=visibleStudents().filter(s=>s.school===x.name).length;
+      if(n) return say(`${x.name} には ${n}人の生徒が登録されています。\n先に生徒を削除するか、別の学校に変更してください。`);
+    }
+    const what=ppMode==="students"?`${x.name} さんを生徒の一覧から`:ppMode==="teachers"?`${x.name} 先生を一覧から`:`学校「${x.name}」を一覧から`;
+    if(!await ask(`${what}削除しますか？\n（すでにシフト表に入っているコマは消えません）`)) return;
+    const i=arr.indexOf(x); arr.splice(i,1); save(); ppReset();
+  }
+});
+
 // ---------- ナビ ----------
 $("toolToggle").onclick=async()=>{ document.body.classList.toggle("tools-open"); $("toolToggle").textContent=document.body.classList.contains("tools-open")?"✕ 閉じる":"☰ 操作"; renderShift(); };
-$("prev").onclick=async()=>{cur=nearWork(cur,-1);renderShift()};
-$("next").onclick=async()=>{cur=nearWork(cur,1);renderShift()};
 $("today").onclick=async()=>{cur=nearWork(ymd(new Date()),1,true);renderShift()};
-$("datePick").onchange=e=>{ if(e.target.value){cur=e.target.value;renderShift()} };
 $("fromH").onchange=$("toH").onchange=()=>{
   const f=+$("fromH").value,t=+$("toH").value; if(t<=f) return renderShift();
   S.days[cur]={from:f,to:t}; save(); renderShift();
@@ -1075,7 +1269,7 @@ $("holiday").onclick=async()=>{
 $("confirmDay").onclick=async()=>{
   const list=S.lessons.filter(l=>l.date===cur&&(l.mark||l.orig));
   if(!list.length) return say("この日にカラー（変更あり）のコマはありません。");
-  if(!await ask(`${list.length} コマのカラーを外し、変更を確定します。\n（お知らせ一覧からも消えます。お休みのコマはそのままです）`)) return;
+  if(!await ask(`${list.length} コマのカラーを外し、変更を確定します。`)) return;
   list.forEach(l=>{ if(l.furikae&&l.orig) l.ghost={...l.orig}; l.mark=false;l.copied=false;l.addl=false;l.rechg=false;l.first=null;l.furikae=false;l.orig=null;l.lines=null;l.printed=null}); save(); renderShift();
 };
 
@@ -1398,7 +1592,8 @@ window.addEventListener("pointerup",pUp);
 window.addEventListener("pointercancel",()=>{ pDrag=null; });
 // 未表示の授業日でも、開いたときに入るレギュラーのコマを一時的に入れて描く（データは変えない）
 function withDay(d,fn){
-  const reg=S.regular[pd(d).getDay()];
+  syncDayGrades(d);
+  const reg=regForDate(d);
   let tmp=[];
   if(!S.filled[d]&&!S.lessons.some(l=>l.date===d)&&isWork(d)&&reg&&reg.length) tmp=reg.map(r=>fromReg(d,r));
   S.lessons.push(...tmp);
@@ -1496,7 +1691,7 @@ $("fileLoad").onchange=e=>{
 // ---------- 設定 ----------
 const sd=$("setDlg");
 $("btnSettings").onclick=async()=>{
-  const s=S.settings; $("sWork").innerHTML=WD.map((w,i)=>`<label style="margin-right:8px"><input type="checkbox" value="${i}" ${s.workdays.includes(i)?"checked":""}> ${w}</label>`).join(""); $("sTeachers").value=s.teachers.join("、"); $("sFrom").value=s.from; $("sTo").value=s.to; $("sFmt").value=s.fmt; $("sHon").value=s.hon; $("sClosing").value=s.closing; $("sReason").value=s.reason; $("sLHead").value=s.lineHead; $("sLFoot").value=s.lineFoot; showStoreInfo(); sd.showModal();
+  const s=S.settings; $("sWork").innerHTML=WD.map((w,i)=>`<label style="margin-right:8px"><input type="checkbox" value="${i}" ${s.workdays.includes(i)?"checked":""}> ${w}</label>`).join(""); $("sFrom").value=s.from; $("sTo").value=s.to; $("sFmt").value=s.fmt; $("sHon").value=s.hon; $("sClosing").value=s.closing; $("sReason").value=s.reason; $("sLHead").value=s.lineHead; $("sLFoot").value=s.lineFoot; showStoreInfo(); sd.showModal();
 };
 function showStoreInfo(){
   if(!IS_APP) return;
@@ -1513,7 +1708,6 @@ $("sOpenBackup").onclick=()=>{ HOST.storage.OpenFolder("backup").catch(e=>consol
 $("sClose").onclick=async()=>{
   const s=S.settings;
   s.workdays=[...document.querySelectorAll("#sWork input:checked")].map(i=>+i.value);
-  { s.teachers=$("sTeachers").value.split(/[、,，\s]+/).map(x=>x.trim()).filter(Boolean); }
   const f=+$("sFrom").value,t=+$("sTo").value; if(t>f){s.from=f;s.to=t}
   s.fmt=$("sFmt").value; s.hon=$("sHon").value; s.closing=$("sClosing").value; s.reason=$("sReason").value; s.lineHead=$("sLHead").value; s.lineFoot=$("sLFoot").value;
   save(); sd.close(); renderShift(); if(!$("tab-notice").hidden) renderNotice();
@@ -1530,13 +1724,50 @@ $("sTpl").onchange=e=>{
 $("sTplReset").onclick=async()=>{ tpl=DEFAULT_TPL; if(CLOUD){ try{ await DB.doc("app/template").delete(); }catch(e){} } else { AppStore.remove("tpl"); } say("元の用紙に戻しました。"); };
 $("sReset").onclick=async()=>{
   if(!await ask("すべてのコマのデータを消去します。（先に「ファイルに保存」でバックアップをおすすめします）")) return;
-  S={...emptyS(),settings:S.settings,regular:S.regular,regularSince:S.regularSince}; save(); sd.close(); renderShift();
+  S={...emptyS(),settings:S.settings,regular:S.regular,regularSince:S.regularSince,students:S.students,teachers:S.teachers,schools:S.schools}; save(); sd.close(); renderShift();
 };
 
 $("btnUndo").onclick=undo;
 document.addEventListener("keydown",e=>{
   if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==="z"&&!e.target.closest("input,textarea,select")&&!document.querySelector("dialog[open]")){ e.preventDefault(); undo(); }
 });
+// ---------- 学年は日付で決まる（4月で1つ上がり、3年生は卒業） ----------
+// 生徒には「登録した学年」と「その年度」を持たせ、見ている日付の年度との差だけ学年を進めて表示する
+function fiscalYear(d){ return d.getMonth()>=3?d.getFullYear():d.getFullYear()-1; }
+function curFY(){ return fiscalYear(new Date()); }
+function gradeN(g){ const m=String(g||"").match(/^(\d)年?$/); return m?+m[1]:0; }
+// 戻り値：その日の学年（"2年"）／null＝卒業後／undefined＝調整なし（登録した年度以前・1〜3年以外）
+function gradeAt(st,d){
+  const n=gradeN(st.grade); if(!n) return undefined;
+  const dy=fiscalYear(pd(d))-(st.gradeFY??curFY()); if(dy<=0) return undefined;
+  const k=n+dy; return k>3?null:k+"年";
+}
+function gradeShow(st,d){ const g=gradeAt(st,d); return g===undefined?st.grade:g; }
+const graduated=(st,d)=>gradeAt(st,d)===null;
+const findStu=(name,school)=>S.students.find(x=>x.name===name&&(!school||x.school===school));
+// その曜日のレギュラーを、その日の学年に直して返す（卒業した生徒は入れない）
+function regForDate(d){
+  const out=[];
+  (S.regular[pd(d).getDay()]||[]).forEach(r=>{
+    const st=findStu(r.student,r.school); if(!st) return out.push(r);
+    const g=gradeAt(st,d); if(g===null) return;
+    out.push(g===undefined||g===r.grade?r:{...r,grade:g});
+  });
+  return out;
+}
+// その日のコマの学年をその日の学年に直す。卒業後の生徒のコマは消す
+function syncDayGrades(d){
+  let changed=false;
+  S.lessons=S.lessons.filter(l=>{
+    if(l.date!==d) return true;
+    const st=findStu(l.student,l.school); if(!st) return true;
+    const g=gradeAt(st,d);
+    if(g===null){ changed=true; return false; }
+    if(g!==undefined&&l.grade!==g){ l.grade=g; changed=true; }
+    return true;
+  });
+  if(changed&&canWrite){ lastJSON=JSON.stringify(S); persist(); }
+}
 if(CLOUD) initCloud();
 renderShift(); updateBadge(); updateUndo();
 </script>
