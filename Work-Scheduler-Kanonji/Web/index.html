@@ -234,7 +234,8 @@ body.ro .ro-badge{display:inline-block}
     </div>
     <div class="right"><span id="bkInfo" class="note ed pc" title="毎晩23:59にGoogleドライブ「湯口塾 詫間シフトバックアップ」へ自動保存" hidden></span><button class="ed" id="btnBackup" title="今の状態をGoogleドライブ「湯口塾 詫間シフトバックアップ」に保存" hidden>🗂 今すぐバックアップ</button><span id="status" class="note"></span>
       <button id="btnPeople" class="ed">👥 生徒・先生</button>
-      <button class="ed" id="btnUndo" title="直前の操作を取り消す（Ctrl+Z）" disabled>↶ 1つ戻す</button>
+      <button class="ed" id="btnUndo" title="直前の操作を取り消す（Ctrl+Z）" disabled>↶ 戻る</button>
+      <button class="ed" id="btnRedo" title="取り消した操作をやり直す（Ctrl+Y）" disabled>進む ↷</button>
       <button class="pc" id="btnSave" title="データをファイルに保存（バックアップ）">💾 ファイルに保存</button>
       <label class="btn ed pc" title="保存したファイルを読み込む">📂 読込<input type="file" id="fileLoad" accept=".json,application/json" hidden></label>
       <button class="ed" id="btnSettings">⚙ 設定</button>
@@ -255,7 +256,6 @@ body.ro .ro-badge{display:inline-block}
         <button class="ed" id="addBtn" class="primary">＋ コマ追加</button>
         <button class="ed" id="saveReg">この日をレギュラーに登録</button>
         <button class="ed" id="holiday" class="danger">この日をお休み</button>
-        <button class="ed" id="confirmDay">この日のカラーを外す（確定）</button>
       </div>
       <div class="nav ed" id="clipBar" style="margin-top:8px" hidden><span id="clipInfo"></span><button id="pasteBtn" class="primary">📋 この日に貼り付け</button><button id="clipCancel">やめる</button></div>
       <div class="mainrow"><div id="grid" class="grid"></div><div class="side"><button id="today" style="width:100%;margin-bottom:8px">今日に移動</button><aside id="calBox"></aside>
@@ -384,10 +384,10 @@ body.ro .ro-badge{display:inline-block}
   </div>
   <div class="form appOnly" style="margin-top:14px;padding-top:12px;border-top:1px solid #ddd" hidden>
     <label>データの保存先</label>
-    <div><div id="sDataPath" class="note" style="word-break:break-all"></div><button id="sOpenData" style="margin-top:4px">📁 データのフォルダを開く</button></div>
+    <div><button id="sOpenData">📁 データのフォルダを開く</button><div id="sDataPath" class="note" style="word-break:break-all;margin-top:4px"></div></div>
     <label>バックアップ</label>
-    <div><div id="sBackupPath" class="note" style="word-break:break-all"></div><button id="sOpenBackup" style="margin-top:4px">📁 バックアップのフォルダを開く</button>
-      <div class="note">このパソコンにも毎回バックアップしています（「History」フォルダには過去の分も残ります）。<br>過去の状態に戻すときは「📂 読込」で History の中のファイルを選んでください。</div></div>
+    <div><button id="sOpenBackup">📁 バックアップのフォルダを開く</button><div id="sBackupPath" class="note" style="word-break:break-all;margin-top:4px"></div>
+    </div>
   </div>
   <div class="dlgbtns"><div><button id="sReset" class="danger">全データ消去</button></div><div><button id="sClose" class="primary">閉じる</button></div></div>
 </dialog>
@@ -455,7 +455,7 @@ function load(){
   try{ const t = AppStore.get("data"); if(t) return JSON.parse(t); }catch(e){}
   return emptyS();
 }
-let undoStack=[], lastJSON=JSON.stringify(S), lastKey=null, lastT=0;
+let undoStack=[], redoStack=[], lastJSON=JSON.stringify(S), lastKey=null, lastT=0;
 function save(key){
   if(!canWrite) return;
   const now=JSON.stringify(S);
@@ -463,6 +463,7 @@ function save(key){
     const t=Date.now();
     // 文字入力の連続は1回の操作としてまとめる
     if(!(key&&key===lastKey&&t-lastT<2000)){ undoStack.push(lastJSON); if(undoStack.length>100) undoStack.shift(); }
+    redoStack=[]; // 新しい操作をしたら、「進む」は使えなくなる
     lastJSON=now; lastKey=key||null; lastT=t;
   }
   persist(key);
@@ -476,11 +477,19 @@ function persist(key){
   clearTimeout(persistTimer);
   if(key&&String(key).startsWith("txt-")) persistTimer=setTimeout(syncCloud,1200); else syncCloud();
 }
-function updateUndo(){ const b=document.getElementById("btnUndo"); if(b) b.disabled=!undoStack.length; }
+function updateUndo(){ const b=document.getElementById("btnUndo"); if(b) b.disabled=!undoStack.length; const r=document.getElementById("btnRedo"); if(r) r.disabled=!redoStack.length; }
 function rerender(){ if(!document.getElementById("tab-notice").hidden) renderNotice(); else if(!document.getElementById("tab-furi").hidden) renderFuri(); else renderShift(); }
 function undo(){
   if(!undoStack.length||!canWrite) return;
+  redoStack.push(lastJSON);
   lastJSON=undoStack.pop(); S=JSON.parse(lastJSON); lastKey=null;
+  persist();
+  updateBadge(); updateUndo(); rerender();
+}
+function redo(){
+  if(!redoStack.length||!canWrite) return;
+  undoStack.push(lastJSON);
+  lastJSON=redoStack.pop(); S=JSON.parse(lastJSON); lastKey=null;
   persist();
   updateBadge(); updateUndo(); rerender();
 }
@@ -971,7 +980,6 @@ grid.addEventListener("contextmenu",e=>{
         {label:`✂ 切り取り（振替する）`,fn:()=>setClipMulti("cut",ls)},
         {label:`📄 コピー（追加授業）`,fn:()=>setClipMulti("copy",ls)},
         {label:`<span style="display:inline-block;width:12px;height:12px;background:#ffe4ba;border:1px solid #999;vertical-align:-1px"></span> オレンジにする`,fn:()=>{ ls.forEach(l=>{ if(!isGrey(l)) l.mark=true; l.rechg=false; l.first={date:l.date,start:l.start,dur:l.dur}; }); save(); renderShift(); }},
-        {label:`<span style="display:inline-block;width:12px;height:12px;background:#fff;border:1px solid #999;vertical-align:-1px"></span> 変更なしにする（白）`,fn:()=>{ ls.forEach(l=>{ if(l.furikae&&l.orig) l.ghost={...l.orig}; Object.assign(l,{mark:false,orig:null,rechg:false,first:null,copied:false,addl:false,furikae:false,off:false,lines:null,printed:null}); }); save(); renderShift(); }},
         {label:`🗑 削除`,fn:async()=>{ if(!await ask(`選択した${n}コマを削除しますか？`)) return; S.lessons=S.lessons.filter(x=>!gsel.has(x.id)); gsel.clear(); save(); renderShift(); }},
       ]);
       return;
@@ -981,7 +989,6 @@ grid.addEventListener("contextmenu",e=>{
       {label:"✂ 切り取り（振替する）",fn:()=>setClip("cut",l)},
       {label:"📄 コピー（追加授業）",fn:()=>setClip("copy",l)},
       {label:'<span style="display:inline-block;width:12px;height:12px;background:#ffe4ba;border:1px solid #999;vertical-align:-1px"></span> オレンジにする',fn:()=>{ if(!isGrey(l)) l.mark=true; l.rechg=false; l.first={date:l.date,start:l.start,dur:l.dur}; save(); renderShift(); }},
-      {label:'<span style="display:inline-block;width:12px;height:12px;background:#fff;border:1px solid #999;vertical-align:-1px"></span> 変更なしにする（白・お知らせから外す）',fn:()=>{ if(l.furikae&&l.orig) l.ghost={...l.orig}; Object.assign(l,{mark:false,orig:null,rechg:false,first:null,copied:false,addl:false,furikae:false,off:false,lines:null,printed:null}); save(); renderShift(); }},
       {label:"🗑 削除",fn:async()=>{ if(!await ask(`${l.student} のコマを削除しますか？`)) return; S.lessons=S.lessons.filter(x=>x!==l); save(); renderShift(); }},
     ]);
     return;
@@ -1298,6 +1305,8 @@ $("saveReg").onclick=async()=>{
   if(!list0.length) return say("この日にコマがありません。");
   if(!await ask(`この日の ${list0.length} コマを、${WD[w0]}曜日のレギュラーシフトとして登録します。\n`)) return;
   S.regular[w0]=list0; S.regularSince[w0]=cur;
+  // 色（変更あり）が外れるのは、この画面をレギュラーに登録したときだけ
+  S.lessons.filter(l=>l.date===cur&&(l.mark||l.orig)).forEach(l=>{ if(l.furikae&&l.orig) l.ghost={...l.orig}; l.mark=false;l.copied=false;l.addl=false;l.rechg=false;l.first=null;l.furikae=false;l.orig=null;l.lines=null;l.printed=null; });
   // 表示する時間帯もその曜日の標準として登録（まだ表示時間を個別に変えていない同じ曜日に反映）
   if(!S.regularCfg) S.regularCfg={};
   const dc=dayCfg(cur); S.regularCfg[w0]={from:dc.from,to:dc.to};
@@ -1309,11 +1318,6 @@ $("saveReg").onclick=async()=>{
   // すでに開いた同じ曜日は、色・欠席・お休みも含めてすべてレギュラーで上書きする（「1つ戻す」で元に戻せる）
   S.lessons=S.lessons.filter(l=>!fut.includes(l.date)&&!(l.orig&&fut.includes(l.orig.date))&&!(l.ghost&&fut.includes(l.ghost.date)));
   fut.forEach(k=>{ list0.forEach(r=>S.lessons.push(fromReg(k,r))); syncDayGrades(k); });  save(); renderShift(); say(msg);
-};
-$("confirmDay").onclick=async()=>{
-  const list=S.lessons.filter(l=>l.date===cur&&(l.mark||l.orig));
-  if(!list.length) return say("この日にカラー（変更あり）のコマはありません。");
-  list.forEach(l=>{ if(l.furikae&&l.orig) l.ghost={...l.orig}; l.mark=false;l.copied=false;l.addl=false;l.rechg=false;l.first=null;l.furikae=false;l.orig=null;l.lines=null;l.printed=null}); save(); renderShift();
 };
 // その日の「通常の」メンバー（レギュラーと同じ形）を取り出す
 function memberList(d){
@@ -1795,9 +1799,10 @@ $("sReset").onclick=async()=>{
   S={...emptyS(),settings:S.settings,regular:S.regular,regularSince:S.regularSince,students:S.students,teachers:S.teachers,schools:S.schools}; save(); sd.close(); renderShift();
 };
 
-$("btnUndo").onclick=undo;
+$("btnUndo").onclick=undo; $("btnRedo").onclick=redo;
 document.addEventListener("keydown",e=>{
   if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==="z"&&!e.target.closest("input,textarea,select")&&!document.querySelector("dialog[open]")){ e.preventDefault(); undo(); }
+  if((e.ctrlKey||e.metaKey)&&(e.key.toLowerCase()==="y"||(e.shiftKey&&e.key.toLowerCase()==="z"))&&!e.target.closest("input,textarea,select")&&!document.querySelector("dialog[open]")){ e.preventDefault(); redo(); }
 });
 // ---------- 学年は日付で決まる（4月で1つ上がり、3年生は卒業） ----------
 // 生徒には「登録した学年」と「その年度」を持たせ、見ている日付の年度との差だけ学年を進めて表示する
