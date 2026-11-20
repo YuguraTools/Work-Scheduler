@@ -314,9 +314,9 @@ body.ro .ro-badge{display:inline-block}
   <div id="origInfo"></div>
   <div class="form">
     <label>講師</label><select id="fTeacher"></select>
+    <label id="fSchoolLbl">学校</label><select id="fSchool"></select>
+    <label id="fGradeLbl">学年</label><select id="fGrade"></select>
     <label>生徒名</label><select id="fStudent"></select>
-    <label>学校</label><input type="text" id="fSchool" readonly placeholder="生徒を選ぶと入ります">
-    <label>学年</label><input type="text" id="fGrade" readonly placeholder="生徒を選ぶと入ります">
     <label>教科</label><input type="text" id="fSubject" placeholder="例：数 / 英 / 数理">
     <label>日付</label><input type="date" id="fDate">
     <label>開始時刻</label><input type="time" id="fStart" step="300">
@@ -957,13 +957,14 @@ grid.addEventListener("contextmenu",e=>{
     ]);
     return;
   }
-  if(clip&&document.getElementById("lanes")){
-    const p=posFromEvent(e), srcs=clipSrcs(), src=srcs[0]; if(!src) return;
-    showMenu(e.clientX,e.clientY,[
-      {label:`📋 ここに貼り付け（${srcs.length>1?srcs.length+"コマ":esc(src.student)}・${t24(p.start)}〜）`,fn:()=>pasteAt(cur,p.start,p.lane)},
-      {label:"貼り付けをやめる",fn:()=>{ clip=null; renderShift(); }},
-    ]);
+  if(!document.getElementById("lanes")||e.target.closest(".ghost")) return;
+  const p=posFromEvent(e), srcs=clipSrcs(), src=srcs[0], items=[];
+  items.push({label:"＋ コマを追加",fn:()=>openEdit(null,{lane:p.lane,start:Math.floor(p.start/30)*30})});
+  if(clip&&src){
+    items.push({label:`📋 ここに貼り付け（${srcs.length>1?srcs.length+"コマ":esc(src.student)}・${t24(p.start)}〜）`,fn:()=>pasteAt(cur,p.start,p.lane)});
+    items.push({label:"貼り付けをやめる",fn:()=>{ clip=null; renderShift(); }});
   }
+  showMenu(e.clientX,e.clientY,items);
 });
 document.getElementById("pasteBtn").onclick=async()=>{ const srcs=clipSrcs(); if(srcs.length) pasteAt(cur,Math.min(...srcs.map(x=>x.start)),Math.min(...srcs.map(x=>+x.lane||0))); };
 document.getElementById("clipCancel").onclick=async()=>{ clip=null; renderShift(); };
@@ -1021,22 +1022,25 @@ function openEdit(l,pre){
   const x=l||{teacher:"",student:"",school:"",grade:"",subject:"",date:cur,start:pre?.start??19*60,dur:60,lane:pre?.lane??0,off:false,mark:false};
   fillPeopleSelects(x);
   $("editTitle").textContent=l?"コマの編集":"コマの追加";
-  $("fTeacher").value=x.teacher||""; $("fStudent").value=x.student; $("fSchool").value=x.school; $("fGrade").value=x.grade; $("fSubject").value=x.subject;
-  $("fDate").value=x.date; $("fStart").value=t24(x.start).padStart(5,"0"); $("fDur").value=x.dur; editLane=+x.lane||0;
+  $("fTeacher").value=x.teacher||""; $("fSubject").value=x.subject;
+  $("fDate").value=x.date; refreshStudentOptions(x.student); $("fStart").value=t24(x.start).padStart(5,"0"); $("fDur").value=x.dur; editLane=+x.lane||0;
   $("fOff").checked=!!x.off; $("fAbs").checked=!!x.absent; $("editChecks").style.display=l?"contents":"none";
   $("origInfo").innerHTML=l&&l.orig?`<div class="origbox">変更前：${dJ(l.orig.date)} ${t24(l.orig.start)}〜${t24(l.orig.start+l.orig.dur)}</div>`:"";
   $("dDelete").style.display=l?"":"none"; $("dCut").style.display=$("dCopy").style.display=l?"":"none";
   $("dRevert").style.display=l&&l.orig?"":"none";
   dlg.showModal();
 }
-$("fStudent").addEventListener("change",()=>{
-  const st=S.students.find(x=>x.name===$("fStudent").value);
-  if(st){ $("fSchool").value=st.school||""; $("fGrade").value=gradeShow(st,$("fDate").value||cur)||""; }
+["fSchool","fGrade","fDate"].forEach(id=>$(id).addEventListener("change",()=>refreshStudentOptions()));
+// Enterで保存
+dlg.addEventListener("keydown",e=>{
+  if(e.key==="Enter"&&!e.isComposing&&e.target.closest("input,select")){ e.preventDefault(); $("dOk").click(); }
 });
 $("dCancel").onclick=()=>dlg.close();
 $("dOk").onclick=async()=>{
-  const v={teacher:$("fTeacher").value.trim(),student:$("fStudent").value.trim(),school:$("fSchool").value.trim(),grade:$("fGrade").value.trim(),subject:$("fSubject").value.trim()};
   const tp={date:$("fDate").value||cur,start:hm($("fStart").value||"19:00"),dur:+$("fDur").value};
+  // 学校・学年は、選んだ生徒の登録から入る（未登録の昔の生徒はそのまま）
+  const stu=findStu($("fStudent").value.trim());
+  const v={teacher:$("fTeacher").value.trim(),student:$("fStudent").value.trim(),school:stu?stu.school:(editing?editing.school:""),grade:stu?gradeShow(stu,tp.date):(editing?editing.grade:""),subject:$("fSubject").value.trim()};
   tp.lane=freeLane(tp.date,tp.start,tp.dur,editLane,editing);
   const off=$("fOff").checked, mark=false, absent=$("fAbs").checked;
   if(editing){
@@ -1095,9 +1099,22 @@ function fillPeopleSelects(x){
   let t=opt("","（選んでください）")+bySort(S.teachers).map(o=>opt(o.name,o.name)).join("");
   if(x.teacher&&!S.teachers.some(o=>o.name===x.teacher)) t+=opt(x.teacher,x.teacher+"（未登録）");
   $("fTeacher").innerHTML=t;
-  let st=opt("","（選んでください）")+studentsSorted().map(o=>opt(o.name,`${o.name}（${o.school||"学校未設定"}${gradeShow(o,cur)?" "+gradeShow(o,cur):""}）`)).join("");
-  if(x.student&&!S.students.some(o=>o.name===x.student)) st+=opt(x.student,x.student+"（未登録）");
-  $("fStudent").innerHTML=st;
+  const add=!editing;
+  $("fSchool").innerHTML=opt("","（すべての学校）")+bySort(S.schools).map(o=>opt(o.name,o.name)).join("");
+  $("fGrade").innerHTML=opt("","（すべての学年）")+["1年","2年","3年"].map(g=>opt(g,g)).join("");
+  ["fSchoolLbl","fSchool","fGradeLbl","fGrade"].forEach(id=>$(id).style.display=add?"":"none");
+  refreshStudentOptions(x.student);
+}
+// 学校・学年を先に選ぶと、その学校・学年の生徒だけが名前の選択肢に出る（コマを追加するときだけ）
+function refreshStudentOptions(keep){
+  const opt=(v,t)=>`<option value="${esc(v)}">${esc(t)}</option>`;
+  const d=$("fDate").value||cur, add=!editing, sch=add?$("fSchool").value:"", gr=add?$("fGrade").value:"";
+  const sel=$("fStudent"), cur0=keep!==undefined?keep:sel.value;
+  const list=studentsSorted(d).filter(o=>(!sch||o.school===sch)&&(!gr||gradeShow(o,d)===gr));
+  let h=opt("","（選んでください）")+list.map(o=>opt(o.name,`${o.name}（${o.school||"学校未設定"}${gradeShow(o,d)?" "+gradeShow(o,d):""}）`)).join("");
+  if(cur0&&!S.students.some(o=>o.name===cur0)) h+=opt(cur0,cur0+"（未登録）");
+  sel.innerHTML=h;
+  sel.value=[...sel.options].some(o=>o.value===cur0)?cur0:"";
 }
 const pplDlg=$("pplDlg");
 let ppMode="students", ppEdit=null;
