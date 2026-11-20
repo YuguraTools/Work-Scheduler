@@ -288,7 +288,7 @@ body.ro .ro-badge{display:inline-block}
   </section>
 
   <section id="tab-notice" hidden>
-    <div class="ntools"><button id="scDay">この日のお知らせ</button><button id="scAll">📋 お知らせ一覧（すべての日）</button></div>
+    <div class="ntools" id="nScope"><button id="scDay">この日のお知らせ</button><button id="scAll">📋 お知らせ一覧（すべての日）</button></div>
     <div class="nav" id="nNav" style="margin-bottom:8px">
       <button id="nPrev">◀ 前の授業日</button>
       <input type="date" id="nDate">
@@ -299,7 +299,7 @@ body.ro .ro-badge{display:inline-block}
     <div class="ntools">
       <select id="nFilter">
         <option value="unprinted">未印刷のみ表示</option>
-        <option value="all">すべて表示（解除したものも）</option>
+        <option value="all">解除したものを表示</option>
       </select>
       <button id="selAll">全選択</button>
       <button id="selNone">全解除</button>
@@ -379,19 +379,29 @@ body.ro .ro-badge{display:inline-block}
   <div class="dlgbtns"><div></div><div><button id="stfCancel">キャンセル</button><button id="stfSave" class="primary">追加</button></div></div>
 </dialog>
 
+<dialog id="noticeDlg" style="width:min(680px,96vw)">
+  <h3>お知らせ用紙の設定</h3>
+  <div class="form">
+    <label>お知らせの時刻</label><select id="sFmt"><option value="24">19:00 形式</option><option value="12">午後7:00 形式</option></select>
+    <label>宛名の後ろ</label><input type="text" id="sHon" placeholder="さん">
+    <label>お知らせ2行目</label><input type="text" id="sReason">
+    <label>最後の行</label><input type="text" id="sClosing">
+    <label>お知らせ用紙</label>
+    <div><label class="btn">画像を差し替え<input type="file" id="sTpl" accept="image/*" hidden></label> <button id="sTplReset">元に戻す</button>
+      <div class="note">お知らせ1枚分の画像（横長）。Illustratorから高解像度で書き出すと印刷がきれいになります。</div></div>
+  </div>
+  <h4 style="margin:14px 0 6px">印刷サンプル</h4>
+  <div id="nSample" style="overflow:auto;display:flex;flex-direction:column;gap:10px;align-items:center"></div>
+  <div class="dlgbtns"><div></div><div><button id="nsClose" class="primary">閉じる</button></div></div>
+</dialog>
+
 <dialog id="setDlg">
   <h3>設定</h3>
   <div class="form">
     <label>授業日</label><div id="sWork"></div>
     <label>標準の表示時間</label><div><select id="sFrom"></select> 〜 <select id="sTo"></select></div>
-    <label>お知らせの時刻</label><select id="sFmt"><option value="24">19:00 形式</option><option value="12">午後7:00 形式</option></select>
-    <label>宛名の後ろ</label><input type="text" id="sHon" placeholder="さん">
-    <label>お知らせ2行目</label><input type="text" id="sReason">
+    <label>お知らせ</label><div><button id="btnNoticeSet">🖨 お知らせ用紙の設定を開く…</button></div>
     <input type="hidden" id="sLHead"><input type="hidden" id="sLFoot">
-    <label>最後の行</label><input type="text" id="sClosing">
-    <label>お知らせ用紙</label>
-    <div><label class="btn">画像を差し替え<input type="file" id="sTpl" accept="image/*" hidden></label> <button id="sTplReset">元に戻す</button>
-      <div class="note">お知らせ1枚分の画像（横長）。Illustratorから高解像度で書き出すと印刷がきれいになります。</div></div>
   </div>
   <div class="form appOnly" style="margin-top:14px;padding-top:12px;border-top:1px solid #ddd" hidden>
     <label>データの保存先</label>
@@ -1390,7 +1400,7 @@ function lineText(l){
   if(ln.length) ln[0]=ln[0]+"　保護者様";
   return [st.lineHead,...ln.map((t,i)=>i===0||/[。！!）)]$/.test(t)?t:t+"。"),st.lineFoot].filter(Boolean).join("\n");
 }
-let scopeAll=false;
+let scopeAll=true;
 function targets(all,incHidden){ return S.lessons.filter(l=>isGrey(l)&&(incHidden||!l.noNotice)&&((all??scopeAll)||l.date===cur||(l.furikae&&l.orig&&l.orig.date===cur))).sort((a,b)=>(a.date+String(a.start).padStart(4,"0")).localeCompare(b.date+String(b.start).padStart(4,"0"))) }
 function updateBadge(){ const n=targets(true).filter(l=>!l.printed).length; // すべての日程の未印刷の数
   $("badge").textContent=n||""; const f=S.lessons.filter(l=>l.absent).length; $("furiBadge").textContent=f||""; }
@@ -1419,12 +1429,16 @@ function fit(root){
   });
 }
 function renderNotice(){
+  const f=$("nFilter").value;
+  if(f!=="all") scopeAll=true; // 未印刷の表示は常にすべての日。日付の選択は印刷済みを表示するときだけ
+  $("nScope").style.display=f==="all"?"":"none";
   $("nHead").textContent=scopeAll?"お知らせ一覧（すべての日）":`${dJ(cur)} のお知らせ`;
-  $("nNav").style.display=scopeAll?"none":""; $("nDate").value=cur;
+  $("nNav").style.display=f==="all"&&!scopeAll?"":"none"; $("nDate").value=cur;
   $("scDay").className=scopeAll?"":"primary"; $("scAll").className=scopeAll?"primary":"";
-  const f=$("nFilter").value, all=targets(undefined,f==="all");
+  const all=targets(undefined,f==="all");
   if(!selInit){ all.filter(l=>!l.printed&&!l.noNotice).forEach(l=>selected.add(l.id)); selInit=true; }
-  const list=f==="all"?all:all.filter(l=>!l.printed);
+  const list=f==="all"?all.filter(l=>l.printed||l.noNotice):all.filter(l=>!l.printed);
+  visIds=new Set(list.map(l=>l.id));
   const box=$("nList");
   if(!list.length){ box.innerHTML=`<div class="empty">${scopeAll?"":dJ(cur)+" に"}お知らせが必要な変更はありません。シフト表でコマの日時を動かすと、ここに自動で並びます。</div>`; }
   else box.innerHTML=list.map((l,i)=>{
@@ -1445,7 +1459,8 @@ function renderNotice(){
   }).join("");
   renderPreview();
 }
-function selList(){ return targets().filter(l=>selected.has(l.id)) }
+let visIds=new Set(); // いま一覧に表示しているお知らせ（表示外のものは印刷・プレビューに含めない）
+function selList(){ return targets(undefined,true).filter(l=>visIds.has(l.id)&&selected.has(l.id)) }
 function renderPreview(){
   const sel=selList();
   $("nCount").textContent=`${sel.length}枚選択（A4 ${Math.ceil(sel.length/4)||0}ページ）`;
@@ -1793,7 +1808,7 @@ $("fileLoad").onchange=e=>{
 // ---------- 設定 ----------
 const sd=$("setDlg");
 $("btnSettings").onclick=async()=>{
-  const s=S.settings; $("sWork").innerHTML=WD.map((w,i)=>`<label style="margin-right:8px"><input type="checkbox" value="${i}" ${s.workdays.includes(i)?"checked":""}> ${w}</label>`).join(""); $("sFrom").value=s.from; $("sTo").value=s.to; $("sFmt").value=s.fmt; $("sHon").value=s.hon; $("sClosing").value=s.closing; $("sReason").value=s.reason; $("sLHead").value=s.lineHead; $("sLFoot").value=s.lineFoot; showStoreInfo(); sd.showModal();
+  const s=S.settings; $("sWork").innerHTML=WD.map((w,i)=>`<label style="margin-right:8px"><input type="checkbox" value="${i}" ${s.workdays.includes(i)?"checked":""}> ${w}</label>`).join(""); $("sFrom").value=s.from; $("sTo").value=s.to; $("sLHead").value=s.lineHead; $("sLFoot").value=s.lineFoot; showStoreInfo(); sd.showModal();
 };
 function showStoreInfo(){
   if(!IS_APP) return;
@@ -1811,19 +1826,40 @@ $("sClose").onclick=async()=>{
   const s=S.settings;
   s.workdays=[...document.querySelectorAll("#sWork input:checked")].map(i=>+i.value);
   const f=+$("sFrom").value,t=+$("sTo").value; if(t>f){s.from=f;s.to=t}
-  s.fmt=$("sFmt").value; s.hon=$("sHon").value; s.closing=$("sClosing").value; s.reason=$("sReason").value; s.lineHead=$("sLHead").value; s.lineFoot=$("sLFoot").value;
+  s.lineHead=$("sLHead").value; s.lineFoot=$("sLFoot").value;
   save(); sd.close(); renderShift(); if(!$("tab-notice").hidden) renderNotice();
 };
+// ---------- お知らせ用紙の設定（別ウィンドウ） ----------
+const nd=$("noticeDlg");
+function renderSample(){
+  const base={student:"サンプル太郎",school:"見本",grade:"",teacher:"",date:"2026-04-15",start:1140,dur:80};
+  const samples=[
+    {l:{...base},cap:"サンプル1：時間変更のお知らせ"},
+    {l:{...base,furikae:true,dur:100,orig:{date:"2026-04-10",start:1140,dur:80}},cap:"サンプル2：振替のお知らせ"}
+  ];
+  const box=$("nSample");
+  box.innerHTML=samples.map(x=>`<div style="text-align:center">${slipHTML(autoLines(x.l))}<div class="note" style="margin-top:4px">${esc(x.cap)}</div></div>`).join("");
+  fit(box);
+}
+["sFmt","sHon","sReason","sClosing"].forEach(id=>$(id).addEventListener("input",()=>{
+  const s=S.settings; s.fmt=$("sFmt").value; s.hon=$("sHon").value; s.reason=$("sReason").value; s.closing=$("sClosing").value; renderSample();
+}));
+$("btnNoticeSet").onclick=()=>{
+  const s=S.settings; $("sFmt").value=s.fmt; $("sHon").value=s.hon; $("sClosing").value=s.closing; $("sReason").value=s.reason;
+  nd.showModal(); renderSample();
+};
+$("nsClose").onclick=()=>{ save(); nd.close(); if(!$("tab-notice").hidden) renderNotice(); };
+nd.addEventListener("cancel",()=>{ save(); });
 $("sTpl").onchange=e=>{
   const f=e.target.files[0]; if(!f) return;
   const r=new FileReader(); r.onload=async()=>{ tpl=r.result;
     if(CLOUD){ if(tpl.length>250000) return say("画像が大きすぎます（250KBまで）。JPEGで書き出すか、少し小さくしてください。");
       try{ await DB.doc("app/template").set({data:tpl}); }catch(e){ return say("保存できませんでした（"+e.code+"）"); } }
     else { if(!AppStore.set("tpl",tpl)) say("画像が大きすぎて保存できませんでした（今回のみ使用します）。"); }
-    say("お知らせ用紙の画像を差し替えました。"); };
+    renderSample(); say("お知らせ用紙の画像を差し替えました。"); };
   r.readAsDataURL(f); e.target.value="";
 };
-$("sTplReset").onclick=async()=>{ tpl=DEFAULT_TPL; if(CLOUD){ try{ await DB.doc("app/template").delete(); }catch(e){} } else { AppStore.remove("tpl"); } say("元の用紙に戻しました。"); };
+$("sTplReset").onclick=async()=>{ tpl=DEFAULT_TPL; if(CLOUD){ try{ await DB.doc("app/template").delete(); }catch(e){} } else { AppStore.remove("tpl"); } renderSample(); say("元の用紙に戻しました。"); };
 $("sReset").onclick=async()=>{
   if(!await ask("すべてのコマのデータを消去します。（先に「ファイルに保存」でバックアップをおすすめします）")) return;
   S={...emptyS(),settings:S.settings,regular:S.regular,regularSince:S.regularSince,students:S.students,teachers:S.teachers,schools:S.schools}; save(); sd.close(); renderShift();
