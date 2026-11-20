@@ -98,7 +98,27 @@ dialog h3{margin:0 0 12px}
 .origbox{background:#fff6dd;border:1px solid #f0d58a;padding:6px 10px;border-radius:6px;font-size:13px;margin-bottom:10px}
 #printArea .page{width:297mm;height:210mm;display:grid;grid-template-columns:148.5mm 148.5mm;grid-template-rows:105mm 105mm;break-after:page;page-break-after:always;overflow:hidden}
 #printArea .page:last-child{break-after:auto;page-break-after:auto}
-#printArea .daypage{width:297mm;height:210mm;padding:8mm;overflow:hidden}
+#printArea .daypage{width:297mm;height:210mm;padding:8mm;overflow:hidden;break-after:page;page-break-after:always}
+#printArea .daypage:last-child{break-after:auto;page-break-after:auto}
+.pcal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.pcal-head b{font-size:18px}
+.pcal-head button{padding:3px 10px}
+.pcal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;user-select:none;touch-action:none}
+.pcal .wh{text-align:center;font-size:12px;color:#666;padding:2px 0}
+.pcal .wh.sun{color:#e33}.pcal .wh.sat{color:#0a9be0}
+.pcal .d{height:40px;display:flex;align-items:center;justify-content:center;border-radius:6px;border:1px solid transparent;cursor:pointer;font-size:14px;background:#f2f9fe;color:#111}
+.pcal .d:hover{border-color:#9fd3ef}
+.pcal .d.off{background:#fff;color:#bbb}
+.pcal .d.sun{color:#e33}.pcal .d.sat{color:#0a9be0}
+.pcal .d.today{border-color:#0a9be0}
+.pcal .d.in{background:#0a9be0;color:#fff}
+.pcal .d{position:relative}
+.pcal .d.chg{background:#ffe4ba}
+.pcal .d.chg.in{background:#f39a1f;color:#fff}
+.pcal .d .dot{position:absolute;right:3px;top:3px;width:10px;height:10px;border-radius:50%;background:#e5251b;border:1.5px solid #fff}
+.pcal .d .hol{position:absolute;left:3px;bottom:2px;font-size:10px;color:#fff;background:#e33;border-radius:3px;padding:0 3px}
+.pcal.months{grid-template-columns:repeat(4,1fr);gap:6px}
+.pcal .d.m{height:60px;font-size:16px}
 #bkInfo{font-size:12px;margin-right:8px;white-space:nowrap;align-self:center}
 #loading{position:fixed;inset:0;background:rgba(244,246,248,.92);display:none;align-items:center;justify-content:center;z-index:100;font-size:18px;color:#444;text-align:center;padding:20px}
 body.loadingNow #loading{display:flex}
@@ -208,6 +228,7 @@ body.ro .ro-badge{display:inline-block}
 
   <section id="tab-shift">
     <div class="sheet">
+      <div style="display:flex;justify-content:flex-end;margin-bottom:4px"><button id="printBtn" class="primary">🖨 シフト表印刷</button></div>
       <div class="dayhead">
         <div class="title" id="titleBox"></div>
         <div class="nav">
@@ -223,8 +244,6 @@ body.ro .ro-badge{display:inline-block}
         <button class="ed" id="saveReg">この日をレギュラーに登録</button>
         <button class="ed" id="holiday" class="danger">この日をお休み</button>
         <button class="ed" id="confirmDay">この日のカラーを外す（確定）</button>
-        <button id="printDay">🖨 この日のシフト表を印刷</button>
-        <button id="printDayOpen" hidden>🖨 この日のシフト表を印刷</button>
       </div>
       <div class="nav ed" id="clipBar" style="margin-top:8px" hidden><span id="clipInfo"></span><button id="pasteBtn" class="primary">📋 この日に貼り付け</button><button id="clipCancel">やめる</button></div>
       <div class="mainrow"><div id="grid" class="grid"></div><div class="side"><aside id="calBox"></aside>
@@ -268,6 +287,18 @@ body.ro .ro-badge{display:inline-block}
 <div id="loading"><div>読み込み中…</div></div>
 <dialog id="msgDlg"><p id="msgText" style="white-space:pre-wrap;line-height:1.6;margin:0 0 6px"></p>
   <div class="dlgbtns"><div></div><div><button id="msgNo">キャンセル</button><button id="msgYes" class="primary">OK</button></div></div></dialog>
+
+<dialog id="printDlg">
+  <h3>🖨 シフト表を印刷</h3>
+  <div class="nav" style="margin-bottom:8px"><input type="date" id="pFrom"><span>〜</span><input type="date" id="pTo"></div>
+  <div id="pText" style="font-weight:700;margin-bottom:8px"></div>
+  <div class="pcal-head"><button id="pPrev">◀</button><b id="pYM"></b><button id="pNext">▶</button></div>
+  <div id="pCal" class="pcal"></div>
+  <div id="pLegend" class="cal-legend"><div class="lgi"><span class="sw" style="background:#ffe4ba"></span>変更あり</div><div class="lgi"><i></i>未印刷</div><div class="lgi"><span class="hol2">休</span>お休み</div></div>
+  <div style="margin:8px 0"><button id="pBack">◀ 月の一覧に戻る</button></div>
+  <label class="note" style="display:block;margin-bottom:6px"><input type="checkbox" id="pWorkOnly" checked> 複数日のときは授業日だけ印刷する</label>
+  <div class="dlgbtns"><div><button id="pCur">📅 表示中の日付を選択</button></div><div><button id="pCancel">キャンセル</button><button id="pGo" class="primary">印刷する</button></div></div>
+</dialog>
 
 <dialog id="editDlg">
   <h3 id="editTitle">コマの編集</h3>
@@ -1282,31 +1313,119 @@ $("printNotice").onclick=async()=>{
   window.print();
   sel.forEach(l=>{ l.printed=stampNow(); selected.delete(l.id); }); save(); renderNotice();
 };
-$("printDay").onclick=async()=>{
-  if(CLOUD){ await savePDF(await dayCanvas(cur),`シフト表_${cur.replace(/-/g,"")}.pdf`); return; }
-  const keep=[PPM,LANEW,LANES_SHOWN,VIEW]; PPM=2; LANEW=84; LANES_SHOWN=S.settings.lanes; VIEW=fullRange(cur);
-  const g=gridHTML(cur), head=document.createElement("div"); renderTitle(head,cur);
+// ---------- シフト表の印刷（日付の範囲を選べる） ----------
+const pDlg=$("printDlg");
+let pFrom=null, pTo=null, pYM=null, pDrag=null;
+function dJY(s){ const d=pd(s); return d.getFullYear()+"年"+(d.getMonth()+1)+"月"+d.getDate()+"日"; }
+function pRange(){ return pFrom<=pTo?[pFrom,pTo]:[pTo,pFrom]; }
+function pDates(){
+  const [a,b]=pRange(), out=[]; if(!a||!b) return out;
+  for(let d=pd(a),e=pd(b);d<=e;d.setDate(d.getDate()+1)){
+    const s=ymd(d);
+    if(a!==b&&$("pWorkOnly").checked&&!(isWork(s)||S.extra[s]||S.lessons.some(l=>l.date===s))) continue;
+    out.push(s);
+  }
+  return out;
+}
+let pMode="m", pMA=null, pMB=null;
+const pEnd=ym=>{ const [y,m]=ym.split("-").map(Number); return ymd(new Date(y,m,0)); };
+function pRender(){
+  const [a,b]=pRange();
+  $("pFrom").value=pFrom; $("pTo").value=pTo;
+  $("pText").textContent=a===b?dJY(a):dJY(a)+" 〜 "+dJY(b);
+  const [y,m]=pYM.split("-").map(Number), today=ymd(new Date());
+  const cal=$("pCal"); cal.classList.toggle("months",pMode==="m");
+  $("pBack").hidden=pMode==="m"; $("pLegend").hidden=pMode==="m";
+  if(pMode==="m"){
+    $("pYM").textContent=y+"年";
+    let h="";
+    for(let i=1;i<=12;i++){
+      const ym=`${y}-${String(i).padStart(2,"0")}`, s=ym+"-01", e=pEnd(ym);
+      h+=`<div class="d m ${ym===today.slice(0,7)?"today":""} ${s<=b&&e>=a?"in":""}" data-m="${ym}">${i}月</div>`;
+    }
+    cal.innerHTML=h; return;
+  }
+  const first=new Date(y,m-1,1), days=new Date(y,m,0).getDate();
+  $("pYM").textContent=y+"年"+m+"月";
+  let h=WD.map((w,i)=>`<div class="wh ${i===0?"sun":i===6?"sat":""}">${w}</div>`).join("");
+  for(let i=0;i<first.getDay();i++) h+="<div></div>";
+  const chg={}, unp={};
+  S.lessons.forEach(l=>{ if(l.date.startsWith(pYM)&&isGrey(l)){ chg[l.date]=1; if(!l.printed&&!l.noNotice) unp[l.date]=1; } });
+  for(let dd=1;dd<=days;dd++){
+    const ds=`${pYM}-${String(dd).padStart(2,"0")}`, w=pd(ds).getDay();
+    h+=`<div class="d ${w===0?"sun":w===6?"sat":""} ${isWork(ds)?"":"off"} ${ds===today?"today":""} ${chg[ds]?"chg":""} ${ds>=a&&ds<=b?"in":""}" data-d="${ds}">${dd}${S.holidays[ds]?'<span class="hol">休</span>':""}${unp[ds]?'<span class="dot"></span>':""}</div>`;
+  }
+  cal.innerHTML=h;
+}
+function openPrint(){
+  pFrom=pTo=cur; pYM=cur.slice(0,7); pMode="m"; pRender(); pDlg.showModal();
+}
+$("printBtn").onclick=openPrint;
+$("pCancel").onclick=()=>pDlg.close();
+$("pFrom").onchange=e=>{ if(!e.target.value) return; pFrom=e.target.value; if(pTo<pFrom) pTo=pFrom; pYM=pFrom.slice(0,7); pMode="d"; pRender(); };
+$("pTo").onchange=e=>{ if(!e.target.value) return; pTo=e.target.value; if(pTo<pFrom) pFrom=pTo; pYM=pTo.slice(0,7); pMode="d"; pRender(); };
+$("pWorkOnly").onchange=()=>{};
+const pMove=k=>{
+  const [y,m]=pYM.split("-").map(Number);
+  const d=pMode==="m"?new Date(y+k,m-1,1):new Date(y,m-1+k,1);
+  pYM=ymd(d).slice(0,7); pRender();
+};
+$("pCur").onclick=()=>{ pFrom=pTo=cur; pYM=cur.slice(0,7); pMode="d"; pRender(); };
+$("pBack").onclick=()=>{ pMode="m"; pRender(); };
+$("pPrev").onclick=()=>pMove(-1);
+$("pNext").onclick=()=>pMove(1);
+$("pCal").addEventListener("pointerdown",e=>{
+  const c=e.target.closest(".d"); if(!c) return;
+  e.preventDefault();
+  if(pMode==="m"){ pDrag=pMA=pMB=c.dataset.m; pFrom=pDrag+"-01"; pTo=pEnd(pDrag); pRender(); return; }
+  pDrag=c.dataset.d; pFrom=pTo=pDrag; pRender();
+});
+$("pCal").addEventListener("pointermove",e=>{
+  if(!pDrag) return;
+  const el=document.elementFromPoint(e.clientX,e.clientY), c=el&&el.closest&&el.closest("#pCal .d"); if(!c) return;
+  if(pMode==="m"){
+    const d=c.dataset.m; if(!d||d===pMB) return; pMB=d;
+    const a=pMA<d?pMA:d, b=pMA<d?d:pMA; pFrom=a+"-01"; pTo=pEnd(b); pRender(); return;
+  }
+  const d=c.dataset.d; const a=pDrag<d?pDrag:d, b=pDrag<d?d:pDrag;
+  if(a!==pFrom||b!==pTo){ pFrom=a; pTo=b; pRender(); }
+});
+const pUp=()=>{
+  const was=pDrag; pDrag=null;
+  if(was&&pMode==="m"&&pMA===pMB){ pYM=pMA; pMode="d"; pRender(); } // 月を1つだけクリック：その月を拡大して日付を選べる
+};
+window.addEventListener("pointerup",pUp);
+window.addEventListener("pointercancel",()=>{ pDrag=null; });
+// 未表示の授業日でも、開いたときに入るレギュラーのコマを一時的に入れて描く（データは変えない）
+function withDay(d,fn){
+  const reg=S.regular[pd(d).getDay()];
+  let tmp=[];
+  if(!S.filled[d]&&!S.lessons.some(l=>l.date===d)&&isWork(d)&&reg&&reg.length) tmp=reg.map(r=>fromReg(d,r));
+  S.lessons.push(...tmp);
+  try{ return fn(); } finally{ if(tmp.length) S.lessons=S.lessons.filter(l=>!tmp.includes(l)); }
+}
+$("pGo").onclick=async()=>{
+  const dates=pDates();
+  if(!dates.length) return say("印刷する日がありません。");
+  if(dates.length>62) return say("一度に印刷できるのは62日までです。");
+  pDlg.close();
+  if(CLOUD){
+    const cvs=[]; for(const d of dates) cvs.push(...await dayCanvas(d));
+    await savePDF(cvs,`シフト表_${dates[0].replace(/-/g,"")}${dates.length>1?"-"+dates[dates.length-1].replace(/-/g,""):""}.pdf`); return;
+  }
+  const keep=[PPM,LANEW,LANES_SHOWN,VIEW]; let pages="";
+  PPM=2; LANEW=84; LANES_SHOWN=S.settings.lanes;
+  dates.forEach(d=>withDay(d,()=>{
+    VIEW=fullRange(d);
+    const g=gridHTML(d), head=document.createElement("div"); renderTitle(head,d);
+    const z=Math.min(1,1050/g.W,700/(g.H+110));
+    pages+=`<div class="daypage"><div style="zoom:${z}"><div class="title">${head.innerHTML}</div><div class="grid">${g.html}</div></div></div>`;
+  }));
   [PPM,LANEW,LANES_SHOWN,VIEW]=keep;
-  const z=Math.min(1,1050/g.W,700/(g.H+110));
-  PA.innerHTML=`<div class="daypage"><div style="zoom:${z}"><div class="title">${head.innerHTML}</div><div class="grid">${g.html}</div></div></div>`;
+  PA.innerHTML=pages;
   window.print();
 };
-$("printDayOpen").onclick=async()=>{
-  const cv=(await dayCanvas(cur))[0];
-  // まず直接印刷を試す（使える環境なら印刷画面がすぐ出る）
-  PA.innerHTML=`<div class="daypage" style="padding:0"><img src="${cv.toDataURL("image/png")}" style="width:297mm;height:210mm;display:block"></div>`;
-  let printed=false; const onBP=()=>{ printed=true; }; window.addEventListener("beforeprint",onBP);
-  try{ window.print(); }catch(_){}
-  await new Promise(r=>setTimeout(r,600)); window.removeEventListener("beforeprint",onBP);
-  if(printed) return;
-  // 直接印刷できない場合：開くとすぐ印刷画面が出るファイルを保存する
-  const html=`<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><title>シフト表 ${dJ(cur)}</title><style>@page{size:A4 landscape;margin:0}html,body{margin:0;background:#fff}img{width:297mm;height:210mm;display:block}@media screen{body{background:#eee}img{width:100%;height:auto;max-width:1200px;margin:10px auto;box-shadow:0 2px 8px rgba(0,0,0,.2)}}</style></head><body><img src="${cv.toDataURL("image/png")}" alt=""><script>window.onload=function(){setTimeout(function(){window.print()},300)}<\/script></body></html>`;
-  const dl=await window.claude.use("downloads");
-  if(!dl) return say("この画面ではファイルを保存できません。");
-  try{ await dl.save({filename:`シフト表印刷_${cur.replace(/-/g,"")}.html`,data:html}); await say("印刷用のファイルを保存しました。\nダウンロードしたファイルを開くと、すぐに印刷画面が出ます（A4横・余白なし）。"); }
-  catch(e){ if(e.code!=="declined") say("保存できませんでした（"+e.code+"）"); }
-};
-if(CLOUD){ $("printDayOpen").hidden=false; $("printNotice").innerHTML="📄 選択したお知らせをPDFで保存（A4横・4枚付け）"; $("printDay").innerHTML="📄 この日のシフト表をPDFで保存"; }
+if(CLOUD){ $("printNotice").innerHTML="📄 選択したお知らせをPDFで保存（A4横・4枚付け）"; $("printBtn").innerHTML="📄 PDFで保存"; $("pGo").textContent="PDFを保存"; }
 
 // ---------- 今すぐバックアップ（Googleドライブ） ----------
 const BK_FOLDER="1hS0IHYDygOmsDrA_7_AUAlVBlj_Woorq";
