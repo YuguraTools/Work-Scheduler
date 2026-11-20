@@ -24,6 +24,13 @@ select,input{font:inherit;font-size:14px;padding:4px 6px;border:1px solid #bbb;b
 .bar .right{display:flex;gap:6px}
 #badge{display:inline-block;min-width:20px;padding:0 6px;border-radius:10px;background:#e33;color:#fff;font-size:12px}
 #badge:empty{display:none}
+#furiBadge{display:inline-block;min-width:24px;padding:1px 8px;margin-left:2px;border-radius:12px;background:#e5251b;color:#fff;font-size:15px;font-weight:700;line-height:1.3;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+#furiBadge:empty{display:none}
+/* 通知の数字は、ボタンの角に重ねて出す（ボタンの大きさは変えない） */
+.tabs button{position:relative}
+#badge,#furiBadge{position:absolute;top:-9px;right:-8px;margin:0;z-index:2;pointer-events:none}
+#badge{display:inline-block;min-width:24px;padding:1px 8px;border-radius:12px;background:#e5251b;color:#fff;font-size:15px;font-weight:700;line-height:1.3;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+#badge:empty{display:none}
 section{padding:14px}
 .sheet{background:#fff;padding:16px 20px 24px;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,.08);display:inline-block;min-width:100%}
 .dayhead{display:flex;align-items:flex-end;gap:24px;flex-wrap:wrap}
@@ -1385,7 +1392,8 @@ function lineText(l){
 }
 let scopeAll=false;
 function targets(all,incHidden){ return S.lessons.filter(l=>isGrey(l)&&(incHidden||!l.noNotice)&&((all??scopeAll)||l.date===cur||(l.furikae&&l.orig&&l.orig.date===cur))).sort((a,b)=>(a.date+String(a.start).padStart(4,"0")).localeCompare(b.date+String(b.start).padStart(4,"0"))) }
-function updateBadge(){ const n=targets(false).filter(l=>!l.printed).length; $("badge").textContent=n||""; const f=S.lessons.filter(l=>l.absent).length; $("furiBadge").textContent=f||""; }
+function updateBadge(){ const n=targets(true).filter(l=>!l.printed).length; // すべての日程の未印刷の数
+  $("badge").textContent=n||""; const f=S.lessons.filter(l=>l.absent).length; $("furiBadge").textContent=f||""; }
 // 振替未設定（欠席のまま）の一覧
 function renderFuri(){
   const list=S.lessons.filter(l=>l.absent).sort((a,b)=>(a.date+String(a.start).padStart(4,"0")).localeCompare(b.date+String(b.start).padStart(4,"0")));
