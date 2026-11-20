@@ -68,6 +68,8 @@ section{padding:14px}
 .ghost b{font-family:"HG丸ｺﾞｼｯｸM-PRO","Kosugi Maru",sans-serif}
 .ghost{z-index:0;position:absolute;border:2px dashed #999;background:repeating-linear-gradient(45deg,#f3f3f3 0 6px,#e4e4e4 6px 12px);font-size:12px;color:#444;padding:4px;overflow:hidden;cursor:pointer}
 .ghost b{display:block;font-size:13px}
+.ghost .abs{position:absolute;inset:0;pointer-events:none;background:linear-gradient(to top right,transparent calc(50% - 2px),#e00 calc(50% - 2px),#e00 calc(50% + 2px),transparent calc(50% + 2px))}
+.ghost.gprint{background:#fff}
 /* お知らせ */
 .ntools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
 .ncard{background:#fff;border:1px solid #ddd;border-radius:8px;padding:10px 12px;margin-bottom:10px;display:flex;gap:12px}
@@ -228,6 +230,7 @@ body.ro .ro-badge{display:inline-block}
     <div class="tabs"><span class="ro-badge">閲覧のみ</span>
       <button data-tab="shift" class="on">シフト表</button>
       <button data-tab="notice" class="ed">お知らせ印刷 <span id="badge"></span></button>
+      <button data-tab="furi" class="ed">振替未設定 <span id="furiBadge"></span></button>
     </div>
     <div class="right"><span id="bkInfo" class="note ed pc" title="毎晩23:59にGoogleドライブ「湯口塾 詫間シフトバックアップ」へ自動保存" hidden></span><button class="ed" id="btnBackup" title="今の状態をGoogleドライブ「湯口塾 詫間シフトバックアップ」に保存" hidden>🗂 今すぐバックアップ</button><span id="status" class="note"></span>
       <button id="btnPeople" class="ed">👥 生徒・先生</button>
@@ -262,6 +265,14 @@ body.ro .ro-badge{display:inline-block}
           <div class="lg-row"><span class="lg-sw" style="background:#e5251b;border-radius:50%"></span><div><b>赤い丸</b><br>お知らせが未印刷</div></div>
           <div class="lg-note">🖨 どちらも「お知らせ印刷」に載ります</div>
         </div></div></div>
+    </div>
+  </section>
+
+  <section id="tab-furi" hidden>
+    <div class="sheet">
+      <h2 style="margin:0 0 4px">振替未設定の一覧</h2>
+      <div class="note" style="margin-bottom:10px">欠席（赤い斜線）にしたまま、まだ振替の日が決まっていないコマです。「振替する」でそのコマを切り取り、振替先の日を開いて貼り付けます。</div>
+      <div id="furiList" class="plist" style="max-height:none"></div>
     </div>
   </section>
 
@@ -323,7 +334,6 @@ body.ro .ro-badge{display:inline-block}
     <label class="tmRow">授業時間</label><select id="fDur" class="tmRow"></select>
     <div id="editChecks" style="display:contents">
     <label></label><label><input type="checkbox" id="fAbs"> 欠席（赤い斜線）</label>
-    <label></label><label><input type="checkbox" id="fOff"> お休み（振替日未定・お知らせを出す）</label>
     </div>
   </div>
   <div class="dlgbtns">
@@ -421,6 +431,8 @@ function emptyS(){ return {settings:{workdays:[1,2,3,4,5,6],lanes:12,from:17,to:
 function normalize(){
   const d=emptyS();
   S.settings={...d.settings,...(S.settings||{})};
+  // 「お休み」は「欠席」に一本化。日をまたがない移動は「振替」にしない
+  (S.lessons||[]).forEach(l=>{ if(l.off){ l.off=false; l.absent=true; } if(l.furikae&&l.orig&&l.orig.date===l.date) l.furikae=false; });
   if(!Array.isArray(S.students)) S.students=[];
   S.students.forEach(x=>{ x.grade=normGrade(x.grade); if(x.gradeFY==null) x.gradeFY=curFY(); });
   if(!Array.isArray(S.schools)) S.schools=[...new Set([...S.students.map(x=>x.school),...(S.lessons||[]).map(x=>x.school)].map(x=>(x||"").trim()).filter(Boolean))].map(name=>({id:uid(),name,kana:""}));
@@ -465,7 +477,7 @@ function persist(key){
   if(key&&String(key).startsWith("txt-")) persistTimer=setTimeout(syncCloud,1200); else syncCloud();
 }
 function updateUndo(){ const b=document.getElementById("btnUndo"); if(b) b.disabled=!undoStack.length; }
-function rerender(){ if(!document.getElementById("tab-notice").hidden) renderNotice(); else renderShift(); }
+function rerender(){ if(!document.getElementById("tab-notice").hidden) renderNotice(); else if(!document.getElementById("tab-furi").hidden) renderFuri(); else renderShift(); }
 function undo(){
   if(!undoStack.length||!canWrite) return;
   lastJSON=undoStack.pop(); S=JSON.parse(lastJSON); lastKey=null;
@@ -568,7 +580,7 @@ function applyRemote(first){
 }
 function setReadonly(){
   canWrite=false; document.body.classList.add("ro"); setStatus("");
-  if(!document.getElementById("tab-notice").hidden) showTab("shift"); else renderShift();
+  if(!document.getElementById("tab-notice").hidden||!document.getElementById("tab-furi").hidden) showTab("shift"); else renderShift();
 }
 document.addEventListener("close",()=>{ if(pendingRemote&&!busy()) setTimeout(()=>{ if(pendingRemote&&!busy()) applyRemote(); },0); },true);
 async function initCloud(){
@@ -633,6 +645,7 @@ function blkInner(l){
       <div class="v"><div style="--fs:${fit(l.student||"")}px">${esc(l.student).replace(/\s+/g,"<span style=\"display:inline-block;height:.3em\"></span>")}</div><div style="--fs:${fit(info)}px">${esc(info).replace(/\s+/g,"<span style=\"display:inline-block;height:.3em\"></span>")}</div></div>`;
 }
 let gsel=new Set(), gselDate=null; // 複数選択中のコマ
+let PRINTING=false; // 印刷用の描画中（振替済みの元の枠は、文字ではなく斜線にする）
 function gridHTML(d){
   const c=viewCfg(d), from=c.from*60, to=c.to*60, H=(to-from)*PPM, n=LANES_SHOWN, W=n*LANEW+(LANEW<100?24:40);
   let ax="", ln="";
@@ -650,6 +663,7 @@ function gridHTML(d){
   S.lessons.forEach(l=>{
     const o=l.ghost||(l.furikae&&l.orig); if(!o||o.date!==d) return;
     if(l.date===d&&l.start===o.start&&l.lane===o.lane) return;
+    if(PRINTING){ bl+=`<div class="ghost gprint" style="left:${o.lane*LANEW+(LANEW<100?10:20)}px;top:${(o.start-from)*PPM}px;width:${LANEW-(LANEW<100?6:12)}px;height:${o.dur*PPM}px"><b>${esc(l.student)}</b><div class="abs"></div></div>`; return; }
     bl+=`<div class="ghost" data-id="${l.id}" style="left:${o.lane*LANEW+(LANEW<100?10:20)}px;top:${(o.start-from)*PPM}px;width:${LANEW-(LANEW<100?6:12)}px;height:${o.dur*PPM}px"><b>${esc(l.student)}</b>お休み・振替済み<br>→ ${dShort(l.date)}<br>${t24(l.start)}〜</div>`;
   });
   day.forEach(l=>{
@@ -917,7 +931,7 @@ function pasteAt(date,start,lane){
     const ln=Math.max(0,Math.min(S.settings.lanes-1,baseL+((+src.lane||0)-minL)));
     if(mode==="cut"){
       applyChange(src,{date,start:st,lane:ln});
-      src.furikae=!!src.orig; src.lines=null; src.printed=null; src.lineSent=null;
+      src.absent=false; src.lines=null; src.printed=null; src.lineSent=null; // 振替先が決まったので、欠席の斜線は外す
     }else{
       S.lessons.push({id:uid(),teacher:src.teacher,student:src.student,school:src.school,grade:src.grade,subject:src.subject,
         date,start:st,dur:src.dur,lane:ln,mark:true,addl:true,off:false,orig:null,lines:null,printed:null});
@@ -994,6 +1008,7 @@ function applyChange(l,p){
     l.off=false;
     const f=l.first; l.rechg=!(f.date===l.date&&f.start===l.start&&f.dur===l.dur);
     if(l.orig.date===l.date&&l.orig.start===l.start&&l.orig.dur===l.dur){ l.orig=null; l.rechg=false; l.first=null; } // 最初の位置に戻った
+    l.furikae=!!(l.orig&&l.orig.date!==l.date); // 別の日への移動だけが「振替」（元の日に点線を残す）。同じ日の時間変更は「時間変更」
     l.lines=null; l.printed=null; l.noNotice=false;
   }
   save();
@@ -1025,7 +1040,7 @@ function openEdit(l,pre){
   $("fTeacher").value=x.teacher||""; $("fSubject").value=x.subject;
   $("fDate").value=x.date; refreshStudentOptions(x.student); $("fStart").value=t24(x.start).padStart(5,"0"); $("fDur").value=x.dur; editLane=+x.lane||0;
   document.querySelectorAll("#editDlg .tmRow").forEach(e=>e.style.display=l?"none":""); // 編集のときは、日付・時刻・時間はシフト表の操作で変える
-  $("fOff").checked=!!x.off; $("fAbs").checked=!!x.absent; $("editChecks").style.display=l?"contents":"none";
+  $("fAbs").checked=!!(x.absent||x.off); $("editChecks").style.display=l?"contents":"none";
   $("origInfo").innerHTML=l&&l.orig?`<div class="origbox">変更前：${dJ(l.orig.date)} ${t24(l.orig.start)}〜${t24(l.orig.start+l.orig.dur)}</div>`:"";
   $("dDelete").style.display=l?"":"none"; $("dCut").style.display=$("dCopy").style.display=l?"":"none";
   $("dRevert").style.display=l&&l.orig?"":"none";
@@ -1043,7 +1058,7 @@ $("dOk").onclick=async()=>{
   const stu=findStu($("fStudent").value.trim());
   const v={teacher:$("fTeacher").value.trim(),student:$("fStudent").value.trim(),school:stu?stu.school:(editing?editing.school:""),grade:stu?gradeShow(stu,tp.date):(editing?editing.grade:""),subject:$("fSubject").value.trim()};
   tp.lane=freeLane(tp.date,tp.start,tp.dur,editLane,editing);
-  const off=$("fOff").checked, mark=false, absent=$("fAbs").checked;
+  const off=false, mark=false, absent=$("fAbs").checked;
   if(editing){
     const l=editing;
     const textChanged=["student","subject"].some(k=>l[k]!==v[k]);
@@ -1316,7 +1331,19 @@ function lineText(l){
 }
 let scopeAll=false;
 function targets(all,incHidden){ return S.lessons.filter(l=>isGrey(l)&&(incHidden||!l.noNotice)&&((all??scopeAll)||l.date===cur||(l.furikae&&l.orig&&l.orig.date===cur))).sort((a,b)=>(a.date+String(a.start).padStart(4,"0")).localeCompare(b.date+String(b.start).padStart(4,"0"))) }
-function updateBadge(){ const n=targets(false).filter(l=>!l.printed).length; $("badge").textContent=n||""; }
+function updateBadge(){ const n=targets(false).filter(l=>!l.printed).length; $("badge").textContent=n||""; const f=S.lessons.filter(l=>l.absent).length; $("furiBadge").textContent=f||""; }
+// 振替未設定（欠席のまま）の一覧
+function renderFuri(){
+  const list=S.lessons.filter(l=>l.absent).sort((a,b)=>(a.date+String(a.start).padStart(4,"0")).localeCompare(b.date+String(b.start).padStart(4,"0")));
+  $("furiList").innerHTML=list.length?list.map(l=>`<div class="row" data-id="${l.id}"><div class="nm"><b>${dJ(l.date)} ${t24(l.start)}〜${t24(l.start+l.dur)}</b>　${esc(l.student)}<small>${esc(l.school||"")}${esc(l.grade||"")}${l.teacher?"　講師："+esc(l.teacher):""}</small></div><button class="fOpen">この日を開く</button><button class="fMove primary">振替する</button><button class="fCancel">欠席を取り消す</button></div>`).join(""):'<div class="empty">振替が決まっていない欠席はありません。</div>';
+}
+$("furiList").addEventListener("click",e=>{
+  const row=e.target.closest(".row"); if(!row) return;
+  const l=S.lessons.find(x=>x.id===row.dataset.id); if(!l) return;
+  if(e.target.classList.contains("fOpen")){ cur=l.date; showTab("shift"); }
+  else if(e.target.classList.contains("fMove")){ cur=l.date; clip={mode:"cut",id:l.id,ids:[l.id]}; showTab("shift"); }
+  else if(e.target.classList.contains("fCancel")){ l.absent=false; save(); renderFuri(); }
+});
 
 // 用紙上の文字位置（用紙画像 537×375 に対する位置）
 const LINES=[{y:162,x:34,w:462},{y:202,x:34,w:462},{y:248,x:34,w:462},{y:286,x:34,w:462}];
@@ -1481,7 +1508,7 @@ async function dayCanvas(d){
     const gx=m+aw+o.lane*lw+lw*0.08, gy=top+(o.start-from)*ppm, gw2=lw*0.84, gh2=o.dur*ppm;
     c.setLineDash([14,10]); c.strokeStyle="#888"; c.lineWidth=4; c.strokeRect(gx,gy,gw2,gh2); c.setLineDash([]);
     c.fillStyle="#444"; c.font=`bold ${tf*0.8}px ${MFONT}`; c.fillText(l.student||"",gx+10,gy+tf);
-    c.font=`${tf*0.62}px ${NFONT}`; c.fillText("お休み・振替済み",gx+10,gy+tf*1.9); c.fillText("→ "+dShort(l.date),gx+10,gy+tf*2.7);
+    c.strokeStyle="#e00"; c.lineWidth=8; c.beginPath(); c.moveTo(gx,gy+gh2); c.lineTo(gx+gw2,gy); c.stroke(); // 振替済みの元の枠は斜線
   });
   S.lessons.filter(l=>l.date===d).forEach(l=>{
     const bx=m+aw+l.lane*lw+lw*0.08, by=top+(l.start-from)*ppm, bw=lw*0.84, bh=l.dur*ppm;
@@ -1628,14 +1655,14 @@ $("pGo").onclick=async()=>{
     await savePDF(cvs,`シフト表_${dates[0].replace(/-/g,"")}${dates.length>1?"-"+dates[dates.length-1].replace(/-/g,""):""}.pdf`); return;
   }
   const keep=[PPM,LANEW,LANES_SHOWN,VIEW]; let pages="";
-  PPM=2; LANEW=84; LANES_SHOWN=S.settings.lanes;
+  PPM=2; LANEW=84; LANES_SHOWN=S.settings.lanes; PRINTING=true;
   dates.forEach(d=>withDay(d,()=>{
     VIEW=fullRange(d);
     const g=gridHTML(d), head=document.createElement("div"); renderTitle(head,d);
     const z=Math.min(1,1050/g.W,700/(g.H+110));
     pages+=`<div class="daypage"><div style="zoom:${z}"><div class="title">${head.innerHTML}</div><div class="grid">${g.html}</div></div></div>`;
   }));
-  [PPM,LANEW,LANES_SHOWN,VIEW]=keep;
+  [PPM,LANEW,LANES_SHOWN,VIEW]=keep; PRINTING=false;
   PA.innerHTML=pages;
   window.print();
 };
@@ -1672,8 +1699,8 @@ $("btnBackup").onclick=backupNow;
 // ---------- タブ ----------
 function showTab(t){
   document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t));
-  $("tab-shift").hidden=t!=="shift"; $("tab-notice").hidden=t!=="notice";
-  if(t==="shift") renderShift(); else { selInit=false; selected.clear(); renderNotice(); }
+  $("tab-shift").hidden=t!=="shift"; $("tab-notice").hidden=t!=="notice"; $("tab-furi").hidden=t!=="furi";
+  if(t==="shift") renderShift(); else if(t==="furi") renderFuri(); else { selInit=false; selected.clear(); renderNotice(); }
 }
 document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 
