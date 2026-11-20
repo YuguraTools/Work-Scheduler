@@ -723,7 +723,7 @@ function renderCal(){
   const [y,m]=calYM.split("-").map(Number);
   const first=new Date(y,m-1,1), days=new Date(y,m,0).getDate(), today=ymd(new Date());
   const cnt={}, chg={}, unp={};
-  S.lessons.forEach(l=>{ if(l.date.startsWith(calYM)){ cnt[l.date]=(cnt[l.date]||0)+1; if(isGrey(l)){ chg[l.date]=1; if(!l.printed&&!l.noNotice) unp[l.date]=1; } } });
+  S.lessons.forEach(l=>{ if(l.date.startsWith(calYM)&&!(()=>{ const st=findStu(l.student,l.school); return st&&graduated(st,l.date); })()){ cnt[l.date]=(cnt[l.date]||0)+1; if(isGrey(l)){ chg[l.date]=1; if(!l.printed&&!l.noNotice) unp[l.date]=1; } } });
   let h=`<div class="cal-head"><button id="calPrev">◀</button><b>${y}年${m}月</b><button id="calNext">▶</button></div><div class="cal">`;
   h+=WD.map((w,i)=>`<div class="wh ${i===0?"sun":i===6?"sat":""}">${w}</div>`).join("");
   for(let i=0;i<first.getDay();i++) h+="<div></div>";
@@ -1258,11 +1258,12 @@ $("saveReg").onclick=async()=>{
   const dc=dayCfg(cur); S.regularCfg[w0]={from:dc.from,to:dc.to};
   for(const k of Object.keys(S.days)) if(k>cur&&pd(k).getDay()===w0) delete S.days[k];
   // すでに開いたことのある、これから先の同じ曜日にも反映する（カラー・欠席・お休みのある日はそのまま）
-  const fut=[...new Set(S.lessons.filter(l=>l.date>cur&&pd(l.date).getDay()===w0).map(l=>l.date).concat(Object.keys(S.filled).filter(k=>k>cur&&pd(k).getDay()===w0)))].filter(k=>!S.holidays[k]).sort();
+  const inFut=k=>k>cur&&pd(k).getDay()===w0;
+  const fut=[...new Set(S.lessons.filter(l=>inFut(l.date)).map(l=>l.date).concat(Object.keys(S.filled).filter(inFut)))].filter(k=>!S.holidays[k]).sort();
   let msg=`${WD[w0]}曜日のレギュラーを登録しました。`;
   // すでに開いた同じ曜日は、色・欠席・お休みも含めてすべてレギュラーで上書きする（「1つ戻す」で元に戻せる）
   S.lessons=S.lessons.filter(l=>!fut.includes(l.date)&&!(l.orig&&fut.includes(l.orig.date))&&!(l.ghost&&fut.includes(l.ghost.date)));
-  fut.forEach(k=>list0.forEach(r=>S.lessons.push(fromReg(k,r))));  save(); renderShift(); say(msg);
+  fut.forEach(k=>{ list0.forEach(r=>S.lessons.push(fromReg(k,r))); syncDayGrades(k); });  save(); renderShift(); say(msg);
 };
 // その日の「通常の」メンバー（レギュラーと同じ形）を取り出す
 function memberList(d){
