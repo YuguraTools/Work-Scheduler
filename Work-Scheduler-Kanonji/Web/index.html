@@ -62,6 +62,9 @@ section{padding:14px}
 #ctxMenu button{display:block;width:100%;text-align:left;border:none;border-radius:5px;padding:8px 12px;background:#fff}
 #ctxMenu button:hover{background:#eef6fb}
 .blk.cutting{opacity:.45;border-style:dashed}
+.blk.dim,.ghost.dim{opacity:.22}
+#schoolFilter .note{flex-basis:100%;text-align:right}
+#schoolFilter .chip.on{background:var(--blue);color:#fff;border-color:var(--blue)}
 .blk.msel{outline:3px solid #0a9be0;outline-offset:-1px}
 .marq{position:absolute;border:1px solid #0a9be0;background:rgba(10,155,224,.15);pointer-events:none;z-index:20}
 #clipInfo{background:#fff3cd;border:1px solid #f0d58a;border-radius:6px;padding:4px 10px;font-size:13px}
@@ -252,6 +255,7 @@ body.ro .ro-badge{display:inline-block}
           <span class="ed tl" style="margin-left:8px">表示 <select id="fromH"></select>〜<select id="toH"></select></span>
         </div>
       </div>
+      <div class="nav" id="schoolFilter" style="margin-top:6px;justify-content:flex-end"></div>
       <div class="nav tl" style="margin-top:10px">
         <button class="ed" id="addBtn" class="primary">＋ コマ追加</button>
         <button class="ed" id="saveReg">この日をレギュラーに登録</button>
@@ -661,6 +665,7 @@ function ghostPseudo(d){
     return {...l,date:d,start:o.start,dur:o.dur,lane:o.lane,absent:false,gslash:true,mark:false,orig:null,off:false,printed:null};
   }).filter(Boolean);
 }
+let schoolFilter=new Set(); // 選んだ学校以外のコマを薄くする（空ならすべて通常表示）
 let PRINTING=false; // 印刷用の描画中（振替済みの元の枠は、文字ではなく斜線にする）
 function gridHTML(d){
   const c=viewCfg(d), from=c.from*60, to=c.to*60, H=(to-from)*PPM, n=LANES_SHOWN, W=n*LANEW+(LANEW<100?24:40);
@@ -680,10 +685,10 @@ function gridHTML(d){
     const o=l.ghost||(l.furikae&&l.orig); if(!o||o.date!==d) return;
     if(l.date===d&&l.start===o.start&&l.lane===o.lane) return;
     if(PRINTING) return; // 印刷では、下で普通のコマとして斜線つきで描く
-    bl+=`<div class="ghost" data-id="${l.id}" style="left:${o.lane*LANEW+(LANEW<100?10:20)}px;top:${(o.start-from)*PPM}px;width:${LANEW-(LANEW<100?6:12)}px;height:${o.dur*PPM}px"><b>${esc(l.student)}</b>振替済み<br>→ ${dShort(l.date)}<br>${t24(l.start)}〜</div>`;
+    bl+=`<div class="ghost ${schoolFilter.size&&!schoolFilter.has(l.school||"")?"dim":""}" data-id="${l.id}" style="left:${o.lane*LANEW+(LANEW<100?10:20)}px;top:${(o.start-from)*PPM}px;width:${LANEW-(LANEW<100?6:12)}px;height:${o.dur*PPM}px"><b>${esc(l.student)}</b>振替済み<br>→ ${dShort(l.date)}<br>${t24(l.start)}〜</div>`;
   });
   (PRINTING?[...day,...ghostPseudo(d)]:day).forEach(l=>{
-    bl+=`<div class="blk ${isGrey(l)?"grey":""} ${clash.has(l.id)?"clash":""} ${clip&&clip.mode==="cut"&&(clip.ids||[clip.id]).includes(l.id)?"cutting":""} ${gsel.has(l.id)?"msel":""}" data-id="${l.id}" style="left:${l.lane*LANEW+(LANEW<100?10:20)}px;top:${(l.start-from)*PPM}px;width:${LANEW-(LANEW<100?6:12)}px;height:${l.dur*PPM}px">
+    bl+=`<div class="blk ${isGrey(l)?"grey":""} ${clash.has(l.id)?"clash":""} ${clip&&clip.mode==="cut"&&(clip.ids||[clip.id]).includes(l.id)?"cutting":""} ${gsel.has(l.id)?"msel":""} ${!PRINTING&&schoolFilter.size&&!schoolFilter.has(l.school||"")?"dim":""}" data-id="${l.id}" style="left:${l.lane*LANEW+(LANEW<100?10:20)}px;top:${(l.start-from)*PPM}px;width:${LANEW-(LANEW<100?6:12)}px;height:${l.dur*PPM}px">
       ${blkInner(l)}
       ${isGrey(l)&&!l.printed&&!l.noNotice?'<span class="udot"></span>':""}
       ${l.off?'<span class="off">お休み</span>':""}
@@ -780,6 +785,22 @@ document.getElementById("calBox").addEventListener("wheel",e=>{
   const [y,m]=calYM.split("-").map(Number), d=new Date(y,m-1+(e.deltaY>0?1:-1),1);
   calYM=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`; renderCal();
 },{passive:false});
+let fltOpen=false;
+function renderSchoolFilter(){
+  const box=document.getElementById("schoolFilter"); if(!box) return;
+  const names=bySort(S.schools).map(x=>x.name);
+  [...schoolFilter].forEach(n=>{ if(!names.includes(n)) schoolFilter.delete(n); });
+  if(!names.length){ box.innerHTML=""; return; }
+  const n=schoolFilter.size;
+  box.innerHTML=`<button class="fltBtn primary">🔍 フィルタ${n?`（${n}校）`:""} ${fltOpen?"▲":"▼"}</button>`
+    +(fltOpen?'<span class="note">学校を選ぶと、それ以外のコマが薄くなります：</span>'+names.map(s=>`<button class="chip ${schoolFilter.has(s)?"on":""}" data-s="${esc(s)}">${esc(s)}</button>`).join("")+'<button class="chipAll">解除</button>':"");
+}
+document.getElementById("schoolFilter").addEventListener("click",e=>{
+  const c=e.target.closest(".chip"), a=e.target.closest(".chipAll"), f=e.target.closest(".fltBtn");
+  if(f){ fltOpen=!fltOpen; renderSchoolFilter(); }
+  else if(c){ const n=c.dataset.s; schoolFilter.has(n)?schoolFilter.delete(n):schoolFilter.add(n); renderShift(); }
+  else if(a){ schoolFilter.clear(); renderShift(); }
+});
 function renderShift(){
   autoFill(cur); syncDayGrades(cur); updateBadge(); sizeGrid();
   renderTitle(document.getElementById("titleBox"),cur);
@@ -788,9 +809,10 @@ function renderShift(){
   document.getElementById("fromH").value=c.from;
   document.getElementById("toH").value=c.to;
   if(gselDate!==cur){ gsel.clear(); gselDate=cur; }
+  renderSchoolFilter();
   const gh=gridHTML(cur); grid.innerHTML=gh.html; updateClipBar(); renderCal();
   // 「表示 ○時〜○時」を、シフト表の横線の右端に合わせる
-  const dh=document.querySelector(".dayhead"); if(dh){ dh.style.width=window.innerWidth<700?"":gh.W+"px"; }
+  const dh=document.querySelector(".dayhead"); if(dh){ dh.style.width=window.innerWidth<700?"":gh.W+"px"; const sf=document.getElementById("schoolFilter"); if(sf) sf.style.width=dh.style.width; }
   const hb=document.getElementById("holiday");
   hb.textContent=S.holidays[cur]?"お休みを解除":"この日をお休み";
 }
