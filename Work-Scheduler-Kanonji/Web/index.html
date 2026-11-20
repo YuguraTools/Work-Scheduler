@@ -318,9 +318,9 @@ body.ro .ro-badge{display:inline-block}
     <label id="fGradeLbl">学年</label><select id="fGrade"></select>
     <label>生徒名</label><select id="fStudent"></select>
     <label>教科</label><input type="text" id="fSubject" placeholder="例：数 / 英 / 数理">
-    <label>日付</label><input type="date" id="fDate">
-    <label>開始時刻</label><input type="time" id="fStart" step="300">
-    <label>授業時間</label><select id="fDur"></select>
+    <label class="tmRow">日付</label><input type="date" id="fDate" class="tmRow">
+    <label class="tmRow">開始時刻</label><input type="time" id="fStart" step="300" class="tmRow">
+    <label class="tmRow">授業時間</label><select id="fDur" class="tmRow"></select>
     <div id="editChecks" style="display:contents">
     <label></label><label><input type="checkbox" id="fAbs"> 欠席（赤い斜線）</label>
     <label></label><label><input type="checkbox" id="fOff"> お休み（振替日未定・お知らせを出す）</label>
@@ -1024,6 +1024,7 @@ function openEdit(l,pre){
   $("editTitle").textContent=l?"コマの編集":"コマの追加";
   $("fTeacher").value=x.teacher||""; $("fSubject").value=x.subject;
   $("fDate").value=x.date; refreshStudentOptions(x.student); $("fStart").value=t24(x.start).padStart(5,"0"); $("fDur").value=x.dur; editLane=+x.lane||0;
+  document.querySelectorAll("#editDlg .tmRow").forEach(e=>e.style.display=l?"none":""); // 編集のときは、日付・時刻・時間はシフト表の操作で変える
   $("fOff").checked=!!x.off; $("fAbs").checked=!!x.absent; $("editChecks").style.display=l?"contents":"none";
   $("origInfo").innerHTML=l&&l.orig?`<div class="origbox">変更前：${dJ(l.orig.date)} ${t24(l.orig.start)}〜${t24(l.orig.start+l.orig.dur)}</div>`:"";
   $("dDelete").style.display=l?"":"none"; $("dCut").style.display=$("dCopy").style.display=l?"":"none";
