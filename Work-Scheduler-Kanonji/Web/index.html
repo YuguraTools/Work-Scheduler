@@ -16,8 +16,7 @@ button:hover,.btn:hover{background:#eef6fb}
 button:disabled{opacity:.4;cursor:default;background:#fff}
 button.primary{background:var(--blue);color:#fff;border-color:var(--blue)}
 button.primary:hover{background:#0788c5}
-button.danger{color:#c00;border-color:#e6a0a0}
-select,input{font:inherit;font-size:14px;padding:4px 6px;border:1px solid #bbb;border-radius:5px}
+button.danger{color:#c00;border-color:#e6a0a0}select,input{font:inherit;font-size:14px;padding:4px 6px;border:1px solid #bbb;border-radius:5px}
 .bar{display:flex;justify-content:space-between;align-items:center;padding:8px 14px;background:#fff;border-bottom:1px solid #ddd;position:sticky;top:0;z-index:20}
 .tabs button{border-radius:6px 6px 0 0;margin-right:4px}
 .tabs button.on{background:var(--blue);color:#fff;border-color:var(--blue)}
@@ -231,6 +230,15 @@ body.ro .ro-badge{display:inline-block}
 .cal-legend .sw{display:inline-block;width:14px;height:14px;border-radius:3px;border:1px solid #e8c490}
 .cal-legend .hol2{background:#e33;color:#fff;border-radius:3px;padding:0 4px;font-size:11px}
 .cal-hint{margin-top:8px;font-size:11px;color:#888}
+/* お知らせ一覧（解除したもの）の期間カレンダー */
+.nrow{display:flex;gap:16px;align-items:flex-start}
+.nrow #nList{flex:1;min-width:0}
+#nCalBox{width:300px;flex:none;position:sticky;top:8px;background:#fff;border:1px solid #ddd;border-radius:10px;padding:10px}
+#nCalBox .cal{user-select:none;touch-action:none}
+#nCalBox .nrange{display:flex;align-items:center;gap:4px;margin-bottom:8px}
+#nCalBox .nrange input{flex:1;min-width:0}
+#nCalBox .d.sel.chg{background:#f39a1f}
+@media (max-width:760px){ .nrow{flex-direction:column-reverse} #nCalBox{width:auto;position:static} }
 @media (max-width:700px){ .side{position:static;width:100%;margin-top:6px} .cal .d{height:36px} }
 /* テスト日程表（授業日程） */
 .termWrap{display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap}
@@ -344,13 +352,6 @@ body.ro .ro-badge{display:inline-block}
   </section>
 
   <section id="tab-notice" hidden>
-    <div class="ntools" id="nScope"><button id="scDay">この日のお知らせ</button><button id="scAll">📋 お知らせ一覧（すべての日）</button></div>
-    <div class="nav" id="nNav" style="margin-bottom:8px">
-      <button id="nPrev">◀ 前の授業日</button>
-      <input type="date" id="nDate">
-      <button id="nNext">次の授業日 ▶</button>
-      <button id="nToday">今日</button>
-    </div>
     <h2 id="nHead" style="margin:0 0 10px"></h2>
     <div class="ntools">
       <select id="nFilter">
@@ -363,7 +364,7 @@ body.ro .ro-badge{display:inline-block}
       <span id="nCount" class="note"></span>
 
     </div>
-    <div id="nList"></div>
+    <div class="nrow"><div id="nList"></div><aside id="nCalBox" hidden></aside></div>
     <h3>印刷プレビュー</h3>
     <div id="nPreview" class="previewWrap"></div>
   </section>
@@ -1486,8 +1487,7 @@ function lineText(l){
   if(ln.length) ln[0]=ln[0]+"　保護者様";
   return [st.lineHead,...ln.map((t,i)=>i===0||/[。！!）)]$/.test(t)?t:t+"。"),st.lineFoot].filter(Boolean).join("\n");
 }
-let scopeAll=true;
-function targets(all,incHidden){ return S.lessons.filter(l=>isGrey(l)&&(incHidden||(!l.noNotice&&!inTerm(l)))&&((all??scopeAll)||l.date===cur||(l.furikae&&l.orig&&l.orig.date===cur))).sort((a,b)=>(a.date+String(a.start).padStart(4,"0")).localeCompare(b.date+String(b.start).padStart(4,"0"))) }
+function targets(all,incHidden){ return S.lessons.filter(l=>isGrey(l)&&(incHidden||(!l.noNotice&&!inTerm(l)))).sort((a,b)=>(a.date+String(a.start).padStart(4,"0")).localeCompare(b.date+String(b.start).padStart(4,"0"))) }
 function updateBadge(){ const n=targets(true).filter(l=>!l.printed).length; // すべての日程の未印刷の数
   $("badge").textContent=n||""; const f=S.lessons.filter(l=>l.absent).length; $("furiBadge").textContent=f||""; }
 // 振替未設定（欠席のまま）の一覧
@@ -1516,24 +1516,25 @@ function fit(root){
 }
 function renderNotice(){
   const f=$("nFilter").value;
-  if(f!=="all") scopeAll=true; // 未印刷の表示は常にすべての日。日付の選択は印刷済みを表示するときだけ
-  $("nScope").style.display=f==="all"?"":"none";
-  $("nHead").textContent=scopeAll?"お知らせ一覧（すべての日）":`${dJ(cur)} のお知らせ`;
-  $("nNav").style.display=f==="all"&&!scopeAll?"":"none"; $("nDate").value=cur;
-  $("scDay").className=scopeAll?"":"primary"; $("scAll").className=scopeAll?"primary":"";
-  const all=targets(undefined,f==="all");
+  // 未印刷の表示は常にすべての日。解除したもの（印刷済み・お知らせ解除）は、カレンダーで選んだ期間だけ
+  const hid=f==="all";
+  if(hid&&!nFrom){ nFrom=nTo=cur; nYM=cur.slice(0,7); }
+  const [na,nb]=nRange();
+  $("nHead").textContent=!hid?"お知らせ一覧（未印刷）":`解除したもの：${na===nb?dJ(na):na.slice(0,4)!==nb.slice(0,4)?dJY(na)+" 〜 "+dJY(nb):dJ(na)+" 〜 "+dJ(nb)}`;
+  $("nCalBox").hidden=!hid; if(hid) renderNCal();
+  const all=targets(undefined,hid);
   if(!selInit){ all.filter(l=>!l.printed&&!l.noNotice&&!inTerm(l)).forEach(l=>selected.add(l.id)); selInit=true; }
-  const list=f==="all"?all.filter(l=>l.printed||l.noNotice||inTerm(l)):all.filter(l=>!l.printed);
+  const list=hid?all.filter(l=>isDone(l)&&l.date>=na&&l.date<=nb):all.filter(l=>!l.printed);
   visIds=new Set(list.map(l=>l.id));
   const box=$("nList");
-  if(!list.length){ box.innerHTML=`<div class="empty">${scopeAll?"":dJ(cur)+" に"}お知らせが必要な変更はありません。シフト表でコマの日時を動かすと、ここに自動で並びます。</div>`; }
+  if(!list.length){ box.innerHTML=hid?`<div class="empty">選んだ期間に、印刷済み・解除したお知らせはありません。カレンダーで日付を選ぶか、日付を入力してください（ドラッグで期間を選べます）。</div>`:`<div class="empty">お知らせが必要な変更はありません。シフト表でコマの日時を動かすと、ここに自動で並びます。</div>`; }
   else box.innerHTML=list.map((l,i)=>{
-    const head=scopeAll&&(i===0||list[i-1].date!==l.date)?`<h3 style="margin:16px 0 6px;border-left:6px solid var(--blue);padding-left:8px">${dJ(l.date)}</h3>`:"";
+    const head=(i===0||list[i-1].date!==l.date)?`<h3 style="margin:16px 0 6px;border-left:6px solid var(--blue);padding-left:8px">${dJ(l.date)}</h3>`:"";
     const ln=linesOf(l);
     const kind=l.off?"お休み":l.furikae&&l.orig?`振替 ${dShort(l.orig.date)} ${t24(l.orig.start)} → ${dShort(l.date)} ${t24(l.start)}`:l.addl?`追加授業 ${dShort(l.date)} ${t24(l.start)}`:l.orig?`${dShort(l.orig.date)} ${t24(l.orig.start)} → ${dShort(l.date)} ${t24(l.start)}`:`${l.copied?"コピー":"振替追加"} ${dShort(l.date)} ${t24(l.start)}`;
     return head+`<div class="ncard ${l.printed||l.noNotice||inTerm(l)?"printed":""}" data-id="${l.id}">
       <input type="checkbox" class="chk" ${selected.has(l.id)?"checked":""}>
-      <div class="body"><div class="sum">${esc(l.student)}（${esc(l.teacher)}）　${kind}${l.printed?`<small>印刷済み ${esc(l.printed)}</small>`:""}${l.lines?`<small>文面を手直し済み</small>`:""}${l.lineSent?`<small style="color:#06a24a">LINE送信済み</small>`:""}${l.noNotice?`<small style="color:#c00">お知らせ解除中</small>`:""}${inTerm(l)?`<small style="color:#0a7a8a">テスト期間（日程表）</small>`:""}</div>
+      <div class="body"><div class="sum">${esc(l.student)}（${esc(l.teacher)}）　${kind}${l.printed?`<small>印刷済み ${esc(l.printed)}</small>`:""}${l.lines?`<small>文面を手直し済み</small>`:""}${l.lineSent?`<small style="color:#06a24a">LINE送信済み</small>`:""}${l.noNotice&&!l.printed?`<small>お知らせ解除済み</small>`:""}${inTerm(l)?`<small style="color:#0a7a8a">テスト期間（日程表）</small>`:""}</div>
       ${ln.map((t,i)=>`<input class="ln" data-i="${i}" value="${esc(t)}">`).join("")}
       <div class="linebox">
         <div class="row"><b style="color:#06a24a">LINE</b> 送り先：<input class="lname" placeholder="LINEの表示名をメモ（例：吉武 母）" value="${esc(S.lineNames[l.student]||"")}"></div>
@@ -1541,7 +1542,7 @@ function renderNotice(){
         <div class="row"><button class="lcopy btn-line">📋 LINE用の文をコピー</button><button class="limg">🖼 お知らせ画像を保存</button>
           <label style="margin-left:auto"><input type="checkbox" class="lsent" ${l.lineSent?"checked":""}> LINEで送った${l.lineSent?`（${esc(l.lineSent)}）`:""}</label></div>
       </div>
-      <div class="acts"><button class="reset">自動の文に戻す</button><button class="goto">シフト表で見る</button>${l.printed?'<button class="unp">未印刷に戻す</button>':""}${l.noNotice?'<button class="unhide primary">お知らせに戻す</button>':'<button class="hide danger">お知らせを解除（一覧から外す）</button>'}</div></div></div>`;
+      <div class="acts"><button class="reset">自動の文に戻す</button><button class="goto">シフト表で見る</button>${l.printed||l.noNotice?(inTerm(l)?"":'<button class="unp primary">未印刷に戻す</button>'):inTerm(l)?"":'<button class="hide danger">印刷済みに変更</button>'}</div></div></div>`;
   }).join("");
   renderPreview();
 }
@@ -1570,9 +1571,9 @@ $("nList").addEventListener("click",async e=>{
   const card=e.target.closest(".ncard"); if(!card) return;
   const l=S.lessons.find(x=>x.id===card.dataset.id);
   if(e.target.classList.contains("reset")){ l.lines=null; save(); renderNotice(); }
-  if(e.target.classList.contains("unp")){ l.printed=null; save(); renderNotice(); }
+  // 印刷済みでも、お知らせを解除したものでも、同じように未印刷に戻す
+  if(e.target.classList.contains("unp")){ l.printed=null; l.noNotice=false; selected.add(l.id); save(); renderNotice(); }
   if(e.target.classList.contains("hide")){ l.noNotice=true; selected.delete(l.id); save(); renderNotice(); }
-  if(e.target.classList.contains("unhide")){ l.noNotice=false; selected.add(l.id); save(); renderNotice(); }
   if(e.target.classList.contains("goto")){ cur=l.date; showTab("shift"); }
   if(e.target.classList.contains("lcopy")){
     const ta=card.querySelector(".ltext"); let ok=false;
@@ -1582,14 +1583,55 @@ $("nList").addEventListener("click",async e=>{
   }
   if(e.target.classList.contains("limg")) saveSlipImage(l);
 });
-$("nFilter").onchange=renderNotice;
-function nGo(d){ cur=d; autoFill(cur); updateBadge(); selInit=false; selected.clear(); renderNotice(); }
-$("nPrev").onclick=()=>nGo(nearWork(cur,-1));
-$("nNext").onclick=()=>nGo(nearWork(cur,1));
-$("nToday").onclick=()=>nGo(nearWork(ymd(new Date()),1,true));
-$("nDate").onchange=e=>{ if(e.target.value) nGo(e.target.value); };
-$("scDay").onclick=async()=>{ scopeAll=false; selInit=false; selected.clear(); renderNotice(); };
-$("scAll").onclick=async()=>{ scopeAll=true; selInit=false; selected.clear(); renderNotice(); };
+$("nFilter").onchange=()=>{ nFrom=nTo=null; renderNotice(); }; // 解除したものを開くたびに、いまの日だけから始める
+// ---------- 解除したもの（印刷済み・お知らせ解除）を選ぶ期間カレンダー ----------
+let nFrom=null, nTo=null, nYM=null, nDrag=null;
+const isDone=l=>!!(l.printed||l.noNotice||inTerm(l));
+function nRange(){ return !nFrom?[cur,cur]:nFrom<=nTo?[nFrom,nTo]:[nTo,nFrom]; }
+function renderNCal(){
+  const box=$("nCalBox"), [a,b]=nRange();
+  const [y,m]=nYM.split("-").map(Number);
+  const first=new Date(y,m-1,1), days=new Date(y,m,0).getDate(), today=ymd(new Date());
+  const chg={}, unp={}, done={};
+  S.lessons.forEach(l=>{
+    if(!l.date.startsWith(nYM)||!isGrey(l)) return;
+    chg[l.date]=1; if(needNotice(l)) unp[l.date]=1;
+    if(l.printed||l.noNotice) (done[l.date]=done[l.date]||new Set()).add(l.student); // 印刷済み（解除したものも同じ扱い）の人数
+  });
+  let h=`<div class="nrange"><input type="date" id="ncFrom" value="${a}"><span>〜</span><input type="date" id="ncTo" value="${b}"></div><div class="cal-head"><button id="ncPrev">◀</button><b>${y}年${m}月</b><button id="ncNext">▶</button></div><div class="cal" id="nCal">`;
+  h+=WD.map((w,i)=>`<div class="wh ${i===0?"sun":i===6?"sat":""}">${w}</div>`).join("");
+  for(let i=0;i<first.getDay();i++) h+="<div></div>";
+  for(let dd=1;dd<=days;dd++){
+    const ds=`${nYM}-${String(dd).padStart(2,"0")}`, w=pd(ds).getDay();
+    const work=isWork(ds)||!!S.extra[ds]||S.lessons.some(l=>l.date===ds);
+    const cls=["d",work?"work":"off",w===0?"sun":w===6?"sat":"",ds===today?"today":"",ds>=a&&ds<=b?"sel":"",chg[ds]?"chg":""].join(" ");
+    h+=`<div class="${cls}" data-d="${ds}">${dd}${S.holidays[ds]?'<span class="hol">休</span>':""}${unp[ds]?'<span class="dot"></span>':""}${done[ds]?`<span class="n">${done[ds].size}人</span>`:""}</div>`;
+  }
+  h+=`</div><div class="cal-legend"><div class="lgi"><span class="sw" style="background:#ffe4ba"></span>変更あり</div><div class="lgi"><i></i>未印刷</div><div class="lgi"><span class="hol2">休</span>お休み</div></div><div class="cal-hint">日付を押すと、その日の印刷済み・解除したお知らせを表示します。ドラッグで期間を選べます。「○人」は印刷済み（解除を含む）の人数です。</div>`;
+  box.innerHTML=h;
+  const mv=k=>{ const d=new Date(y,m-1+k,1); nYM=ymd(d).slice(0,7); renderNCal(); };
+  $("ncPrev").onclick=()=>mv(-1); $("ncNext").onclick=()=>mv(1);
+}
+// 日付を直接入力して期間を選ぶ（例：2026/11/26 〜 2027/11/11）
+$("nCalBox").addEventListener("change",e=>{
+  const v=e.target.value; if(!v||!["ncFrom","ncTo"].includes(e.target.id)) return;
+  const [a,b]=nRange();
+  if(e.target.id==="ncFrom"){ nFrom=v; nTo=b<v?v:b; nYM=v.slice(0,7); }
+  else { nTo=v; nFrom=a>v?v:a; nYM=v.slice(0,7); }
+  renderNotice();
+});
+$("nCalBox").addEventListener("pointerdown",e=>{
+  const c=e.target.closest("#nCal .d"); if(!c) return;
+  e.preventDefault(); nDrag=c.dataset.d; nFrom=nTo=nDrag; renderNCal();
+});
+$("nCalBox").addEventListener("pointermove",e=>{
+  if(!nDrag) return;
+  const el=document.elementFromPoint(e.clientX,e.clientY), c=el&&el.closest&&el.closest("#nCal .d"); if(!c) return;
+  const d=c.dataset.d, a=nDrag<d?nDrag:d, b=nDrag<d?d:nDrag;
+  if(a!==nFrom||b!==nTo){ nFrom=a; nTo=b; renderNCal(); }
+});
+window.addEventListener("pointerup",()=>{ if(nDrag){ nDrag=null; renderNotice(); } }); // 選び終わったら一覧を更新
+window.addEventListener("pointercancel",()=>{ nDrag=null; });
 $("selAll").onclick=async()=>{ document.querySelectorAll("#nList .ncard").forEach(c=>selected.add(c.dataset.id)); renderNotice(); };
 $("selNone").onclick=async()=>{ selected.clear(); renderNotice(); };
 
