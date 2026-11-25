@@ -51,6 +51,7 @@ section{padding:14px}
 .hl.major{border-top:2.5px solid var(--blue)}
 .blk{position:absolute;background:#fff;border:2px solid #111;overflow:hidden;cursor:grab;touch-action:none;display:flex;flex-direction:column}
 .blk.grey{background:#ffe4ba}
+.blk.grey.term{background:#cdeefe} /* 水色：テスト期間の中で日時を変えたコマ（お知らせではなくテスト日程表に載る） */
 .blk .udot{position:absolute;top:1px;right:1px;width:12px;height:12px;border-radius:50%;background:#e5251b;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.35);pointer-events:none;z-index:5}
 @media print{.udot{display:none}}
 /* 薄いオレンジ：白黒印刷で従来のグレー(#e9e9e9)とほぼ同じ濃さ */
@@ -321,8 +322,9 @@ body.ro .ro-badge{display:inline-block}
         <div class="colorLegend">
           <div class="lg-title">コマの色</div>
           <div class="lg-row"><span class="lg-sw" style="background:#ffe4ba"></span><div><b>オレンジ</b><br>日時を変えたコマ（自動）</div></div>
+          <div class="lg-row"><span class="lg-sw" style="background:#cdeefe"></span><div><b>水色</b><br>テスト期間の中で日時を変えたコマ</div></div>
           <div class="lg-row"><span class="lg-sw" style="background:#e5251b;border-radius:50%"></span><div><b>赤い丸</b><br>お知らせが未印刷</div></div>
-          <div class="lg-note">🖨 どちらも「お知らせ印刷」に載ります</div>
+          <div class="lg-note">🖨 オレンジ・赤い丸は「お知らせ印刷」に、水色は「テスト日程表」に載ります</div>
         </div></div></div>
     </div>
   </section>
@@ -340,7 +342,7 @@ body.ro .ro-badge{display:inline-block}
       <div class="termSide">
         <h2 style="margin:0 0 4px">テスト日程表</h2>
         <div class="note" style="margin-bottom:10px">学校ごとにテストの日を登録すると、その前後の授業日の「授業日程」を生徒ごとに作ります。期間中の変更は、お知らせ（1件1枚）には出さず、この日程表にまとめます。</div>
-        <button id="tAdd" class="primary">＋ テスト期間を追加</button>
+        <button id="tAdd" class="primary">＋ 日程を追加</button>
         <div id="tList"></div>
       </div>
       <div class="termMain">
@@ -792,7 +794,7 @@ function gridHTML(d){
     bl+=`<div class="ghost ${schoolFilter.size&&!schoolFilter.has(l.school||"")?"dim":""}" data-id="${l.id}" style="left:${o.lane*LANEW+(LANEW<100?10:20)}px;top:${(o.start-from)*PPM}px;width:${LANEW-(LANEW<100?6:12)}px;height:${o.dur*PPM}px"><b>${esc(l.student)}</b>振替済み<br>→ ${dShort(l.date)}<br>${t24(l.start)}〜</div>`;
   });
   (PRINTING?[...day,...ghostPseudo(d)]:day).forEach(l=>{
-    bl+=`<div class="blk ${isGrey(l)?"grey":""} ${clash.has(l.id)?"clash":""} ${clip&&clip.mode==="cut"&&(clip.ids||[clip.id]).includes(l.id)?"cutting":""} ${gsel.has(l.id)?"msel":""} ${!PRINTING&&schoolFilter.size&&!schoolFilter.has(l.school||"")?"dim":""}" data-id="${l.id}" style="left:${l.lane*LANEW+(LANEW<100?10:20)}px;top:${(l.start-from)*PPM}px;width:${LANEW-(LANEW<100?6:12)}px;height:${l.dur*PPM}px">
+    bl+=`<div class="blk ${isGrey(l)?(inTerm(l)?"grey term":"grey"):""}${clash.has(l.id)?"clash":""} ${clip&&clip.mode==="cut"&&(clip.ids||[clip.id]).includes(l.id)?"cutting":""} ${gsel.has(l.id)?"msel":""} ${!PRINTING&&schoolFilter.size&&!schoolFilter.has(l.school||"")?"dim":""}" data-id="${l.id}" style="left:${l.lane*LANEW+(LANEW<100?10:20)}px;top:${(l.start-from)*PPM}px;width:${LANEW-(LANEW<100?6:12)}px;height:${l.dur*PPM}px">
       ${blkInner(l)}
       ${needNotice(l)?'<span class="udot"></span>':""}
       ${l.off?'<span class="off">お休み</span>':""}
@@ -1710,7 +1712,7 @@ async function dayCanvas(d){
   const tf=Math.min(46,lw*0.2), vf=Math.min(40,lw*0.17);
   [...S.lessons.filter(l=>l.date===d),...ghostPseudo(d)].forEach(l=>{
     const bx=m+aw+l.lane*lw+lw*0.08, by=top+(l.start-from)*ppm, bw=lw*0.84, bh=l.dur*ppm;
-    c.fillStyle=isGrey(l)?"#ffe4ba":"#fff"; c.fillRect(bx,by,bw,bh);
+    c.fillStyle=isGrey(l)?(inTerm(l)?"#cdeefe":"#ffe4ba"):"#fff"; c.fillRect(bx,by,bw,bh);
     c.strokeStyle="#111"; c.lineWidth=5; c.strokeRect(bx,by,bw,bh);
     c.fillStyle="#111"; c.font=`900 ${tf}px ${NFONT}`; c.textAlign="center"; c.fillText(l.teacher||"",bx+bw/2,by+tf*1.15); c.textAlign="left";
     c.font=`${vf}px ${MFONT}`; c.textAlign="center";
