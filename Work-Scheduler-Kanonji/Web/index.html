@@ -78,6 +78,9 @@ section{padding:14px}
 #schoolFilter .chip.on{background:var(--blue);color:#fff;border-color:var(--blue)}
 .blk.msel{outline:3px solid #0a9be0;outline-offset:-1px}
 .marq{position:absolute;border:1px solid #0a9be0;background:rgba(10,155,224,.15);pointer-events:none;z-index:20}
+/* 同じ生徒のコマどうしで時間が重なっている部分 */
+.blk .dup{position:absolute;left:0;right:0;pointer-events:none;z-index:4;background:repeating-linear-gradient(45deg,rgba(229,37,27,.45) 0 5px,rgba(229,37,27,.2) 5px 10px);border-top:2px solid #e5251b;border-bottom:2px solid #e5251b}
+#dupWarn{margin-top:8px;background:#fde8e7;border:1px solid #e5251b;color:#b3120a;border-radius:6px;padding:6px 10px;font-size:14px;font-weight:700}
 #clipInfo{background:#fff3cd;border:1px solid #f0d58a;border-radius:6px;padding:4px 10px;font-size:13px}
 .ghost b{font-family:"HG丸ｺﾞｼｯｸM-PRO","Kosugi Maru",sans-serif}
 .ghost{z-index:0;position:absolute;border:2px dashed #999;background:repeating-linear-gradient(45deg,#f3f3f3 0 6px,#e4e4e4 6px 12px);font-size:12px;color:#444;padding:4px;overflow:hidden;cursor:pointer}
@@ -332,12 +335,14 @@ body.ro .ro-badge{display:inline-block}
         <button class="ed" id="holiday" class="danger">この日をお休み</button>
       </div>
       <div class="nav ed" id="clipBar" style="margin-top:8px" hidden><span id="clipInfo"></span><button id="pasteBtn" class="primary">📋 この日に貼り付け</button><button id="clipCancel">やめる</button></div>
+      <div id="dupWarn" hidden></div>
       <div class="mainrow"><div id="grid" class="grid"></div><div class="side"><button id="today" style="width:100%;margin-bottom:8px">今日に移動</button><aside id="calBox"></aside>
         <div class="colorLegend">
           <div class="lg-title">コマの色</div>
           <div class="lg-row"><span class="lg-sw" style="background:#ffe4ba"></span><div><b>オレンジ</b><br>日時を変えたコマ（自動）</div></div>
           <div class="lg-row"><span class="lg-sw" style="background:#cdeefe"></span><div><b>水色</b><br>テスト期間の中で日時を変えたコマ</div></div>
           <div class="lg-row"><span class="lg-sw" style="background:#e5251b;border-radius:50%"></span><div><b>赤い丸</b><br>お知らせが未印刷</div></div>
+          <div class="lg-row"><span class="lg-sw" style="background:repeating-linear-gradient(45deg,rgba(229,37,27,.45) 0 5px,rgba(229,37,27,.2) 5px 10px)"></span><div><b>赤い網かけ</b><br>同じ生徒のコマと時間が重なっている</div></div>
           <div class="lg-note">🖨 オレンジ・赤い丸は「お知らせ印刷」に、水色は「テスト日程表」に載ります</div>
         </div></div></div>
     </div>
@@ -801,6 +806,7 @@ function gridHTML(d){
   // 重なりチェック（同じ列で時間がかぶる）
   const clash=new Set();
   day.forEach(a=>day.forEach(b=>{ if(a!==b&&a.lane===b.lane&&a.start<b.start+b.dur&&b.start<a.start+a.dur){clash.add(a.id)} }));
+  const dups=studentOverlaps(day);
   let bl="";
   // 切り取り→貼り付け（振替）した元の場所：点線で残す
   S.lessons.forEach(l=>{
@@ -815,10 +821,21 @@ function gridHTML(d){
       ${needNotice(l)?'<span class="udot"></span>':""}
       ${l.off?'<span class="off">お休み</span>':""}
       ${l.absent?'<div class="abs"></div>':""}${l.gslash?'<div class="abs k"></div>':""}
+      ${PRINTING?"":dups.filter(o=>o.a===l||o.b===l).map(o=>`<div class="dup" style="top:${(o.s-l.start)*PPM-2}px;height:${(o.e-o.s)*PPM}px"></div>`).join("")}
       <div class="rzt"></div><div class="rz"></div></div>`;
   });
   if(S.holidays[d]) bl+=`<div class="holiday">お休み</div>`;
-  return {html:`<div class="axis" style="height:${H}px">${ax}</div><div class="lanes" id="lanes" style="width:${W}px;height:${H}px">${ln}${bl}</div>`, W:W+76, H};
+  return {html:`<div class="axis" style="height:${H}px">${ax}</div><div class="lanes" id="lanes" style="width:${W}px;height:${H}px">${ln}${bl}</div>`, W:W+76, H, dups};
+}
+// 同じ日に同じ生徒のコマが2つ以上あって、時間が重なっているところ（欠席のコマは除く）
+function studentOverlaps(day){
+  const act=day.filter(l=>!l.absent&&(l.student||"").trim()), out=[];
+  act.forEach((a,i)=>act.slice(i+1).forEach(b=>{
+    if(a.student.trim()!==b.student.trim()) return;
+    const s=Math.max(+a.start,+b.start), e=Math.min(+a.start+ +a.dur,+b.start+ +b.dur);
+    if(s<e) out.push({a,b,s,e});
+  }));
+  return out;
 }
 function fromReg(d,r){ return {id:uid(),date:d,...r,mark:false,off:false,orig:null,lines:null,printed:null} }
 function autoFill(d){
@@ -939,6 +956,9 @@ function renderShift(){
   if(gselDate!==cur){ gsel.clear(); gselDate=cur; }
   renderSchoolFilter();
   const gh=gridHTML(cur); grid.innerHTML=gh.html; updateClipBar(); renderCal();
+  const dw=document.getElementById("dupWarn");
+  dw.hidden=!gh.dups.length;
+  dw.innerHTML=gh.dups.length?"⚠ 同じ生徒のコマの時間が重なっています："+gh.dups.map(o=>`${esc(o.a.student)}（${t24(o.s)}〜${t24(o.e)}）`).join("、"):"";
   grid.classList.toggle("extra",LANES_SHOWN>(+S.settings.lanes||12));
   // 「表示 ○時〜○時」を、シフト表の横線の右端に合わせる
   const dh=document.querySelector(".dayhead"); if(dh){ dh.style.width=window.innerWidth<700?"":Math.min(gh.W,grid.clientWidth||gh.W)+"px"; const sf=document.getElementById("schoolFilter"); if(sf) sf.style.width=dh.style.width; }
