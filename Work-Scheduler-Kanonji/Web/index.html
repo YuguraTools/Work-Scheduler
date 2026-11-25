@@ -247,11 +247,16 @@ body.ro .ro-badge{display:inline-block}
 .termMain{flex:1;min-width:320px}
 .titem{border:1px solid #dde3ea;border-radius:8px;padding:8px 10px;margin-top:8px;display:flex;gap:10px;align-items:flex-start;background:#fff}
 .titem.on{border-color:var(--blue);background:#f2f9fe}
+.titem{cursor:pointer;user-select:none}
+.titem .acts{cursor:default}
+.tfilter{display:flex;gap:6px;margin-bottom:8px}
+.tfilter select{flex:1;font-size:15px}
 .titem .chk{transform:scale(1.3);margin-top:4px}
 .titem .bd{flex:1;min-width:0;font-size:13px;line-height:1.5}
 .titem .bd b{font-size:15px}
-.titem .kd{display:inline-block;font-size:11px;border-radius:4px;padding:0 5px;margin-left:6px;color:#fff;background:#0a9be0;vertical-align:1px}
-.titem .kd.k3{background:#e0820a}
+.titem .sch{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:4px}
+.titem .kd{display:inline-block;font-size:17px;font-weight:700;border-radius:6px;padding:3px 12px;color:#fff;background:#0a9be0}
+.titem .gr{font-size:13px;color:#555}
 .titem .acts{display:flex;gap:4px;margin-top:4px}
 .titem .acts button{padding:3px 8px;font-size:13px}
 .tprev{display:flex;flex-wrap:wrap;gap:10px;zoom:.62}
@@ -261,7 +266,9 @@ body.ro .ro-badge{display:inline-block}
 .tcw.skip .ck{background:#fff;color:transparent;border:3px solid #999}
 .tcw.skip .tcard{opacity:.3}
 .tprev{padding:10px 0 0 10px}
-.tgrp{margin:14px 0 6px;border-left:6px solid var(--blue);padding-left:8px;font-size:18px}
+.tgrp{margin:14px 0 6px;border-left:6px solid var(--blue);padding-left:8px;font-size:18px;display:flex;align-items:center;gap:10px}
+.tgw.off{opacity:.3}
+.tgrp .kd{display:inline-block;font-size:17px;font-weight:700;border-radius:6px;padding:3px 12px;color:#fff}
 .tcard{width:81.6mm;height:117.3mm;padding:2mm;background:#fff;font-family:"BIZ UDPGothic","Yu Gothic","Meiryo",sans-serif;color:#000}
 .tcard table{width:100%;height:100%;border-collapse:collapse;table-layout:fixed;border:.5mm solid #000}
 .tcard td{border:.25mm solid #000;padding:0 1.2mm;overflow:hidden;white-space:nowrap;font-size:3.6mm;vertical-align:middle}
@@ -341,13 +348,13 @@ body.ro .ro-badge{display:inline-block}
     <div class="termWrap">
       <div class="termSide">
         <h2 style="margin:0 0 4px">テスト日程表</h2>
-        <div class="note" style="margin-bottom:10px">学校ごとにテストの日を登録すると、その前後の授業日の「授業日程」を生徒ごとに作ります。期間中の変更は、お知らせ（1件1枚）には出さず、この日程表にまとめます。</div>
+        <div class="note" style="margin-bottom:10px">期間中の変更は、お知らせ印刷には出さず、この日程表にまとめます。</div>
+        <div class="tfilter"><select id="tYear"></select><select id="tExam"></select></div>
         <button id="tAdd" class="primary">＋ 日程を追加</button>
         <div id="tList"></div>
       </div>
       <div class="termMain">
         <div class="ntools"><button id="tPrint" class="primary">🖨 日程表を印刷（B4縦・9人ずつ）</button><span id="tCount" class="note"></span></div>
-        <div class="note" style="margin-bottom:6px">左の一覧でチェックした期間の生徒が並びます。表をクリックすると、印刷する（左上に✓）／しないが切り替わります。</div>
         <div id="tPreview"></div>
       </div>
     </div>
@@ -393,8 +400,8 @@ body.ro .ro-badge{display:inline-block}
 <dialog id="termDlg" style="width:min(560px,96vw)">
   <h3 id="tdTitle">テスト期間の追加</h3>
   <div class="form">
-    <label>種類</label><div><label style="margin-right:12px"><input type="radio" name="tdKind" value="中間"> 中間テスト（2日）</label><label><input type="radio" name="tdKind" value="期末"> 期末テスト（3日）</label></div>
-    <label>名前</label><input type="text" id="tdName" placeholder="例：2学期期末">
+    <label>年度</label><div id="tdYear" style="font-weight:700;align-self:center"></div>
+    <label>試験</label><select id="tdExam"></select>
     <label>学校</label><div id="tdSchools"></div>
     <label>学年</label><div><span id="tdGrades"></span><div class="note">選ばなければ全学年が対象です</div></div>
   </div>
@@ -539,6 +546,8 @@ function normalize(){
   if(!S.lessons) S.lessons=[];
   if(!Array.isArray(S.terms)) S.terms=[];
   S.terms.forEach(t=>{ for(const k of ["tests","schools","grades","skip"]) if(!Array.isArray(t[k])) t[k]=[]; });
+  // テスト期間は1つの学校ごと。前に複数の学校で登録したものは、学校ごとに分ける
+  S.terms=S.terms.flatMap(t=>t.schools.length<=1?[t]:t.schools.map((s,i)=>({...JSON.parse(JSON.stringify(t)),id:i?uid():t.id,schools:[s],skip:t.skip.filter(k=>k.endsWith("|"+s))})));
   if((+S.settings.lanes||0)<12) S.settings.lanes=12; // 1人分の幅を狭くして12列に
   if(S.settings.reason==="テストにともなう個別の時間変更です") S.settings.reason="個別指導時間の変更です";
 }
@@ -1898,7 +1907,12 @@ async function backupNow(){
 $("btnBackup").onclick=backupNow;
 
 // ---------- テスト日程表（学校ごとのテスト期間・生徒別の授業日程） ----------
-const TEST_N={"中間":2,"期末":3};
+const TEST_N={"中間":2,"期末":3,"学年末":3};
+// 試験の種類：[名前, 中間/期末/学年末, だいたいの月（カレンダーを開く月）]
+const EXAMS=[["1学期中間","中間",5],["1学期期末","期末",6],["2学期中間","中間",10],["2学期期末","期末",11],["3学期学年末","学年末",2]];
+const examOf=k=>EXAMS.find(e=>e[0]===k)||EXAMS[0];
+const nendoOf=s=>{ const d=pd(s); return d.getMonth()<3?d.getFullYear()-1:d.getFullYear(); }; // 4月はじまりの年度
+const examYM=(y,k)=>{ const m=examOf(k)[2]; return `${m<4?y+1:y}-${String(m).padStart(2,"0")}`; };
 const isWeekday=s=>{ const w=pd(s).getDay(); return w>=1&&w<=5; };
 const isClassDay=s=>isWork(s)||!!S.extra[s];
 // 表にする授業日：最後のテストの日の termAfter 授業日あとまでを終わりにして、termDays 授業日分さかのぼる
@@ -1992,30 +2006,61 @@ function fitCards(root){
 let termSel=new Set(), termSelInit=false;
 const termById=id=>(S.terms||[]).find(t=>t.id===id);
 const termFirst=t=>[...t.tests].sort()[0]||"";
+// 学校ごとの色（学校の並び順で決まる）
+const SCHOOL_COLORS=["#0a9be0","#e0820a","#2e9e4f","#c2417a","#7b55c7","#d23c3c","#16867f","#8a6d1f"];
+function schoolColor(s){ const i=schoolOrder().indexOf(s); return i<0?"#888":SCHOOL_COLORS[i%SCHOOL_COLORS.length]; }
 const termsSorted=()=>[...S.terms].sort((a,b)=>termFirst(b).localeCompare(termFirst(a)));
-// チェックした期間と、その生徒のカード
-function printList(){ return termsSorted().filter(t=>termSel.has(t.id)).map(t=>({t,cards:termCards(t)})); }
+// その期間の年度・試験（前に登録したものは、テストの日から決める）
+const termNendo=t=>t.nendo??(t.tests.length?nendoOf(termFirst(t)):nendoOf(todayS()));
+function termExam(t){
+  if(t.exam) return t.exam;
+  const g=t.tests.length?gakki(termFirst(t)):"1学期";
+  return g==="3学期"?"3学期学年末":g+(t.kind==="期末"?"期末":"中間");
+}
+let tYear=null, tExam=null; // 左の一覧で開いている年度・試験
+const termsShown=()=>{ // 学校の並び順で並べる
+  const ord=schoolOrder(), ix=t=>{ const i=ord.indexOf(t.schools[0]); return i<0?999:i; };
+  return termsSorted().filter(t=>termNendo(t)===tYear&&termExam(t)===tExam).sort((a,b)=>ix(a)-ix(b));
+};
+// チェックした期間と、その生徒のカード（いま開いている年度・試験のものだけ）
+function printList(){ return termsShown().filter(t=>termSel.has(t.id)).map(t=>({t,cards:termCards(t)})); }
+function renderTermFilter(){
+  const now=nendoOf(todayS()); if(tYear===null) tYear=now;
+  if(!tExam) tExam=upcomingExam(); // はじめは、今年度のこれからの試験を開く
+  const ys=new Set([now-1,now,now+1,tYear,...S.terms.map(termNendo)]);
+  $("tYear").innerHTML=[...ys].sort((a,b)=>a-b).map(y=>`<option value="${y}" ${y===tYear?"selected":""}>${y}年度</option>`).join("");
+  $("tExam").innerHTML=EXAMS.map(e=>`<option ${e[0]===tExam?"selected":""}>${e[0]}</option>`).join("");
+}
+function upcomingExam(){
+  const fo=m=>(m+8)%12, now=fo(pd(todayS()).getMonth()+1); // 4月を0とした順番
+  return (EXAMS.find(e=>fo(e[2])>=now)||EXAMS[EXAMS.length-1])[0];
+}
+$("tYear").onchange=e=>{ tYear=+e.target.value; renderTerm(); };
+$("tExam").onchange=e=>{ tExam=e.target.value; renderTerm(); };
 function renderTerm(){
   if(!termSelInit){ const td=todayS(); S.terms.forEach(t=>{ const sp=termSpan(t); if(sp&&sp[1]>=td) termSel.add(t.id); }); termSelInit=true; }
   for(const id of [...termSel]) if(!termById(id)) termSel.delete(id);
-  const list=termsSorted();
+  renderTermFilter();
+  const list=termsShown();
   $("tList").innerHTML=list.length?list.map(t=>{
     const sp=termSpan(t), ts=[...t.tests].sort();
     return `<div class="titem ${termSel.has(t.id)?"on":""}" data-id="${t.id}"><input type="checkbox" class="chk" ${termSel.has(t.id)?"checked":""}>
-      <div class="bd"><b>${esc(t.name||t.kind)}</b><span class="kd ${t.kind==="期末"?"k3":""}">${esc(t.kind)}</span>${t.printed?`<small class="note">　印刷済み ${esc(t.printed)}</small>`:""}<br>
-      ${esc(t.schools.join("・")||"（学校なし）")}${t.grades.length?"　"+esc(t.grades.join("・")):"　全学年"}<br>
+      <div class="bd"><div class="sch">${t.schools.length?t.schools.map(s=>`<span class="kd" style="background:${schoolColor(s)}">${esc(s)}</span>`).join(""):'<span class="kd" style="background:#999">（学校なし）</span>'}<span class="gr">${t.grades.length?esc(t.grades.join("・")):"全学年"}</span></div>
       テスト：${ts.map(dShort).join("・")||"（未設定）"}<br>
       <span class="note">表の期間：${sp?dShort(sp[0])+"～"+dShort(sp[1]):"-"}</span>
       <div class="acts"><button class="tEdit">編集</button><button class="tDel danger">削除</button></div></div></div>`;
-  }).join(""):'<div class="empty" style="margin-top:8px">まだテスト期間がありません。「＋ テスト期間を追加」から登録してください。</div>';
-  const groups=printList(); let h="", total=0;
-  groups.forEach(({t,cards})=>{
-    h+=`<div class="tgrp">${esc(t.name||t.kind)}（${esc(t.schools.join("・"))}）</div>`;
-    if(!cards.length){ h+='<div class="note">この期間に授業がある生徒はいません。</div>'; return; }
-    h+=`<div class="tprev">`+cards.map(c=>{ const sk=t.skip.includes(skipKey(c.name,c.school)); if(!sk) total++;
-      return `<div class="tcw ${sk?"skip":""}" data-t="${t.id}" data-k="${esc(skipKey(c.name,c.school))}" title="クリックで 印刷する／しない を切り替え"><span class="ck">✓</span>${cardHTML(t,c)}</div>`; }).join("")+`</div>`;
+  }).join(""):`<div class="empty" style="margin-top:8px">${tYear}年度の${tExam}はまだ登録されていません。「＋ 日程を追加」から登録してください。</div>`;
+  // 開いている年度・試験の学校はすべて表示し、左でチェックしていない学校は薄くする（印刷はチェックした学校だけ）
+  let h="", total=0;
+  list.forEach(t=>{
+    const on=termSel.has(t.id), cards=termCards(t);
+    const sc=t.schools[0]||"", col=schoolColor(sc); // 左の一覧と同じ学校の色
+    h+=`<div class="tgw ${on?"":"off"}"><div class="tgrp" style="border-left-color:${col}"><span class="kd" style="background:${col}">${esc(sc||"（学校なし）")}</span><span>${[...t.tests].sort().map(dShort).join("・")}</span>${on?"":'<span class="note">（印刷しない）</span>'}</div>`;
+    if(!cards.length){ h+='<div class="note">この期間に授業がある生徒はいません。</div></div>'; return; }
+    h+=`<div class="tprev">`+cards.map(c=>{ const sk=t.skip.includes(skipKey(c.name,c.school)); if(!sk&&on) total++;
+      return `<div class="tcw ${sk?"skip":""}" data-t="${t.id}" data-k="${esc(skipKey(c.name,c.school))}" title="クリックで 印刷する／しない を切り替え"><span class="ck">✓</span>${cardHTML(t,c)}</div>`; }).join("")+`</div></div>`;
   });
-  $("tPreview").innerHTML=h||'<div class="empty">左の一覧で、印刷するテスト期間にチェックを入れてください。</div>';
+  $("tPreview").innerHTML=h||'<div class="empty">この年度・試験のテスト期間はまだありません。</div>';
   $("tCount").textContent=`${total}人（B4 ${Math.ceil(total/9)}ページ）`;
   fitCards($("tPreview"));
 }
@@ -2025,9 +2070,11 @@ $("tList").addEventListener("change",e=>{
 });
 $("tList").addEventListener("click",async e=>{
   const it=e.target.closest(".titem"); if(!it) return; const t=termById(it.dataset.id); if(!t) return;
+  // 枠のどこを押してもチェックが切り替わる（チェックボックス自体と、編集・削除の行は除く）
+  if(!e.target.closest(".chk,.acts")){ termSel.has(t.id)?termSel.delete(t.id):termSel.add(t.id); renderTerm(); return; }
   if(e.target.classList.contains("tEdit")) openTermDlg(t);
   if(e.target.classList.contains("tDel")){
-    if(!await ask(`「${t.name||t.kind}」（${t.schools.join("・")}）を削除します。\n期間中の変更は、ふたたびお知らせ印刷に出るようになります。`)) return;
+    if(!await ask(`「${termExam(t)}」（${t.schools.join("・")}）を削除します。\n期間中の変更は、ふたたびお知らせ印刷に出るようになります。`)) return;
     S.terms=S.terms.filter(x=>x.id!==t.id); save(); renderTerm();
   }
 });
@@ -2056,12 +2103,16 @@ $("tPrint").onclick=()=>{
 
 // --- テスト期間の追加・編集 ---
 const tdDlg=$("termDlg");
-let TD=null, tdYM=null, tdNameAuto=true;
+let TD=null, tdYM=null;
 function tdAuto(d){ const out=[]; let x=d; for(let i=0;i<20&&out.length<(TEST_N[TD.kind]||2);i++,x=addDays(x,1)) if(isWeekday(x)) out.push(x); return out; }
+// その年度（4月〜3月）の中だけで選べる
+const tdLo=()=>`${TD.nendo}-04`, tdHi=()=>`${TD.nendo+1}-03`;
+const inNendo=d=>nendoOf(d)===TD.nendo;
 function tdRender(){
   TD.tests=[...new Set(TD.tests)].sort();
-  if(tdNameAuto){ TD.name=autoTermName(TD.kind,TD.tests); $("tdName").value=TD.name; }
-  document.querySelectorAll('input[name=tdKind]').forEach(r=>r.checked=r.value===TD.kind);
+  $("tdYear").textContent=`${TD.nendo}年度（${TD.nendo}年4月〜${TD.nendo+1}年3月）`;
+  $("tdExam").innerHTML=EXAMS.map(e=>`<option ${e[0]===TD.exam?"selected":""}>${e[0]}（${TEST_N[e[1]]}日）</option>`).join("");
+  $("tdPrev").disabled=tdYM<=tdLo(); $("tdNext").disabled=tdYM>=tdHi();
   $("tdText").textContent=TD.tests.length?TD.tests.map(dShort).join("・")+`（${TD.tests.length}日）`:"カレンダーでテストの1日目を押してください";
   const days=termDays(TD), rs=new Set(days);
   // 枠が動かないよう、選ぶ前から同じ高さで表示しておく
@@ -2071,7 +2122,7 @@ function tdRender(){
   let h=WD.map((w,i)=>`<div class="wh ${i===0?"sun":i===6?"sat":""}">${w}</div>`).join("");
   for(let i=0;i<first.getDay();i++) h+="<div></div>";
   for(let dd=1;dd<=nd;dd++){
-    const ds=`${tdYM}-${String(dd).padStart(2,"0")}`, w=pd(ds).getDay(), we=!isWeekday(ds);
+    const ds=`${tdYM}-${String(dd).padStart(2,"0")}`, w=pd(ds).getDay(), we=!isWeekday(ds)||!inNendo(ds);
     h+=`<div class="d ${w===0?"sun":w===6?"sat":""} ${we?"we":""} ${ds===today?"today":""} ${rs.has(ds)&&!ts.has(ds)?"rng":""} ${ts.has(ds)?"in":""}" data-d="${ds}">${dd}${S.holidays[ds]?'<span class="hol">休</span>':""}</div>`;
   }
   // 月によって5週・6週と高さが変わらないよう、いつも6週分の高さにする
@@ -2079,35 +2130,39 @@ function tdRender(){
   $("tdCal").innerHTML=h;
 }
 function openTermDlg(t){
-  TD=t?JSON.parse(JSON.stringify(t)):{id:null,kind:"中間",name:"",tests:[],schools:[],grades:[],skip:[],printed:null};
-  tdNameAuto=!t||t.name===autoTermName(t.kind,t.tests);
+  if(t){ TD=JSON.parse(JSON.stringify(t)); TD.nendo=termNendo(t); TD.exam=termExam(t); TD.kind=examOf(TD.exam)[1]; }
+  else { const ex=tExam; /* 新しく追加するときは、左で開いている年度・試験 */ TD={id:null,nendo:tYear,exam:ex,kind:examOf(ex)[1],name:"",tests:[],schools:[],grades:[],skip:[],printed:null}; }
   $("tdTitle").textContent=t?"テスト期間の編集":"テスト期間の追加";
-  $("tdName").value=TD.name;
-  $("tdSchools").innerHTML=S.schools.length?schoolOrder().map(n=>`<label style="margin-right:10px;white-space:nowrap"><input type="checkbox" value="${esc(n)}" ${TD.schools.includes(n)?"checked":""}> ${esc(n)}</label>`).join(""):'<span class="note">「👥 生徒・先生」→「🏫 学校の管理」で学校を登録してください</span>';
+  $("tdSchools").innerHTML=S.schools.length?schoolOrder().map(n=>`<label style="margin-right:10px;white-space:nowrap"><input type="radio" name="tdSchool" value="${esc(n)}" ${TD.schools[0]===n?"checked":""}> ${esc(n)}</label>`).join(""):'<span class="note">「👥 生徒・先生」→「🏫 学校の管理」で学校を登録してください</span>';
   $("tdGrades").innerHTML=["1年","2年","3年"].map(g=>`<label style="margin-right:10px"><input type="checkbox" value="${g}" ${TD.grades.includes(g)?"checked":""}> ${g}</label>`).join("");
-  tdYM=(TD.tests[0]||todayS()).slice(0,7);
+  tdYM=TD.tests[0]?TD.tests[0].slice(0,7):examYM(TD.nendo,TD.exam);
   tdRender(); tdDlg.showModal();
 }
-document.querySelectorAll('input[name=tdKind]').forEach(r=>r.onchange=()=>{ TD.kind=r.value; if(TD.tests.length) TD.tests=tdAuto(TD.tests[0]); tdRender(); });
-$("tdName").oninput=e=>{ TD.name=e.target.value; tdNameAuto=!e.target.value.trim(); };
-const tdMove=k=>{ const [y,m]=tdYM.split("-").map(Number); tdYM=ymd(new Date(y,m-1+k,1)).slice(0,7); tdRender(); };
+// 試験を変えたら：テストの日数を合わせ直す。まだ日を選んでいなければ、その試験の月を開く
+$("tdExam").onchange=e=>{
+  TD.exam=EXAMS[e.target.selectedIndex][0]; TD.kind=examOf(TD.exam)[1];
+  if(TD.tests.length) TD.tests=tdAuto(TD.tests[0]).filter(inNendo); else tdYM=examYM(TD.nendo,TD.exam);
+  tdRender();
+};
+const tdMove=k=>{ const [y,m]=tdYM.split("-").map(Number), n=ymd(new Date(y,m-1+k,1)).slice(0,7); if(n<tdLo()||n>tdHi()) return; tdYM=n; tdRender(); };
 $("tdPrev").onclick=()=>tdMove(-1); $("tdNext").onclick=()=>tdMove(1);
 $("tdCancel").onclick=()=>tdDlg.close();
 // 押した日を1日目にして、土日をとばしてテストの日数分を選ぶ（もう一度押すと、その日から選び直す）
 $("tdCal").addEventListener("click",e=>{
   const c=e.target.closest(".d"); if(!c||!c.dataset.d) return;
-  if(!isWeekday(c.dataset.d)) return; // 土日はテストをしない
-  TD.tests=tdAuto(c.dataset.d); tdRender();
+  if(!isWeekday(c.dataset.d)||!inNendo(c.dataset.d)) return; // 土日はテストをしない。開いた年度の外は選べない
+  TD.tests=tdAuto(c.dataset.d).filter(inNendo); tdRender();
 });
 $("tdSave").onclick=async()=>{
-  TD.schools=[...document.querySelectorAll("#tdSchools input:checked")].map(i=>i.value);
+  TD.schools=[...document.querySelectorAll("#tdSchools input:checked")].map(i=>i.value).slice(0,1); // 学校は1つだけ
   TD.grades=[...document.querySelectorAll("#tdGrades input:checked")].map(i=>i.value);
-  TD.name=$("tdName").value.trim()||autoTermName(TD.kind,TD.tests);
+  TD.name=TD.exam; // 名前は試験の名前（入力はしない）
   if(!TD.tests.length) return say("テストの日を選んでください。");
   if(!TD.schools.length) return say("学校を選んでください。");
   if(TD.id){ const i=S.terms.findIndex(x=>x.id===TD.id); if(i>=0) S.terms[i]=TD; else S.terms.push(TD); }
   else { TD.id=uid(); S.terms.push(TD); }
   termSel.add(TD.id);
+  tYear=TD.nendo; tExam=TD.exam; // 保存したものが左の一覧に見えるようにする
   save(); tdDlg.close(); renderTerm();
 };
 
