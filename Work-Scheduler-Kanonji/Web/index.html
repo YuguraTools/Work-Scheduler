@@ -70,7 +70,11 @@ section{padding:14px}
 #ctxMenu button:hover{background:#eef6fb}
 .blk.cutting{opacity:.45;border-style:dashed}
 .blk.dim,.ghost.dim{opacity:.22}
-#schoolFilter .note{flex-basis:100%;text-align:right}
+#schoolFilter .fltWrap{position:relative}
+#schoolFilter .fltPop{position:absolute;top:calc(100% + 10px);right:0;z-index:50;display:flex;flex-wrap:wrap;gap:6px;width:max-content;max-width:min(320px,90vw);background:#fff;border:1px solid #bbb;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.2);padding:8px}
+#schoolFilter .fltPop::before,#schoolFilter .fltPop::after{content:"";position:absolute;right:24px;border:8px solid transparent;border-top:0}
+#schoolFilter .fltPop::before{top:-8px;border-bottom-color:#bbb}
+#schoolFilter .fltPop::after{top:-7px;border-bottom-color:#fff}
 #schoolFilter .chip.on{background:var(--blue);color:#fff;border-color:var(--blue)}
 .blk.msel{outline:3px solid #0a9be0;outline-offset:-1px}
 .marq{position:absolute;border:1px solid #0a9be0;background:rgba(10,155,224,.15);pointer-events:none;z-index:20}
@@ -322,6 +326,7 @@ body.ro .ro-badge{display:inline-block}
       <div class="nav tl" style="margin-top:10px">
         <button class="ed" id="addBtn" class="primary">＋ コマ追加</button>
         <button class="ed" id="saveReg">この日をレギュラーに登録</button>
+        <button class="ed" id="applyReg">レギュラーを適用</button>
         <button class="ed" id="holiday" class="danger">この日をお休み</button>
       </div>
       <div class="nav ed" id="clipBar" style="margin-top:8px" hidden><span id="clipInfo"></span><button id="pasteBtn" class="primary">📋 この日に貼り付け</button><button id="clipCancel">やめる</button></div>
@@ -907,9 +912,13 @@ function renderSchoolFilter(){
   [...schoolFilter].forEach(n=>{ if(!names.includes(n)) schoolFilter.delete(n); });
   if(!names.length){ box.innerHTML=""; return; }
   const n=schoolFilter.size;
-  box.innerHTML=`<button class="fltBtn primary">🔍 フィルタ${n?`（${n}校）`:""} ${fltOpen?"▲":"▼"}</button>`
-    +(fltOpen?'<span class="note">学校を選ぶと、それ以外のコマが薄くなります：</span>'+names.map(s=>`<button class="chip ${schoolFilter.has(s)?"on":""}" data-s="${esc(s)}">${esc(s)}</button>`).join("")+'<button class="chipAll">解除</button>':"");
+  box.innerHTML=`<span class="fltWrap"><button class="fltBtn primary">🔍 フィルタ${n?`（${n}校）`:""} ${fltOpen?"▲":"▼"}</button>`
+    +(fltOpen?'<div class="fltPop">'+names.map(s=>`<button class="chip ${schoolFilter.has(s)?"on":""}" data-s="${esc(s)}">${esc(s)}</button>`).join("")+'<button class="chipAll">解除</button></div>':"")+"</span>";
 }
+// 吹き出しの外をクリックしたら閉じる
+document.addEventListener("click",e=>{
+  if(fltOpen && !e.composedPath().some(el=>el.id==="schoolFilter")){ fltOpen=false; renderSchoolFilter(); }
+});
 document.getElementById("schoolFilter").addEventListener("click",e=>{
   const c=e.target.closest(".chip"), a=e.target.closest(".chipAll"), f=e.target.closest(".fltBtn");
   if(f){ fltOpen=!fltOpen; renderSchoolFilter(); }
@@ -1438,29 +1447,48 @@ $("fromH").onchange=$("toH").onchange=()=>{
 };
 $("addBtn").onclick=()=>openEdit(null,{lane:0,start:dayCfg(cur).from*60+120});
 $("saveReg").onclick=async()=>{
-  const w0=pd(cur).getDay(); const list0=memberList(cur);
+  // 色（変更あり）が外れるのは、この画面をレギュラーに登録したときだけ
+  const clearMarks=ls=>ls.filter(l=>l.date===cur&&(l.mark||l.orig)).forEach(l=>{ if(l.furikae&&l.orig) l.ghost={...l.orig}; l.mark=false;l.keepOrange=false;l.copied=false;l.addl=false;l.rechg=false;l.first=null;l.furikae=false;l.orig=null;l.lines=null;l.printed=null; });
+  // 色を外したあとの状態で登録するコマを数える（色付きのコマも1回の登録で入るように）
+  const w0=pd(cur).getDay(), tmp=structuredClone(S.lessons); clearMarks(tmp); const list0=memberList(cur,tmp);
   if(!list0.length) return say("この日にコマがありません。");
   if(!await ask(`この日の ${list0.length} コマを、${WD[w0]}曜日のレギュラーシフトとして登録します。\n`)) return;
+  // すでに開いたことのある、これから先の同じ曜日にも反映する（お休みの日と、変更（オレンジ）のある日はそのまま）
+  // オレンジかどうかは、登録する前（いま画面で見えている状態）で決める
+  const inFut=k=>k>cur&&pd(k).getDay()===w0;
+  const changed=k=>S.lessons.some(l=>(l.date===k||(l.orig&&l.orig.date===k))&&isGrey(l));
+  const opened=[...new Set(S.lessons.filter(l=>inFut(l.date)).map(l=>l.date).concat(Object.keys(S.filled).filter(inFut)))].filter(k=>!S.holidays[k]).sort();
+  const fut=opened.filter(k=>!changed(k)), kept=opened.filter(changed);
   S.regular[w0]=list0; S.regularSince[w0]=cur;
-  // 色（変更あり）が外れるのは、この画面をレギュラーに登録したときだけ
-  S.lessons.filter(l=>l.date===cur&&(l.mark||l.orig)).forEach(l=>{ if(l.furikae&&l.orig) l.ghost={...l.orig}; l.mark=false;l.keepOrange=false;l.copied=false;l.addl=false;l.rechg=false;l.first=null;l.furikae=false;l.orig=null;l.lines=null;l.printed=null; });
+  clearMarks(S.lessons);
+  // 残した日でも、新しいレギュラーと同じ日程になったコマはオレンジを外す
+  S.lessons.filter(l=>kept.includes(l.date)&&(l.mark||l.orig)&&onRegularSlot(l)).forEach(l=>{ l.mark=false;l.copied=false;l.addl=false;l.rechg=false;l.first=null;l.furikae=false;l.orig=null;l.lines=null;l.printed=null; });
   // 表示する時間帯もその曜日の標準として登録（まだ表示時間を個別に変えていない同じ曜日に反映）
   if(!S.regularCfg) S.regularCfg={};
   const dc=dayCfg(cur); S.regularCfg[w0]={from:dc.from,to:dc.to};
   for(const k of Object.keys(S.days)) if(k>cur&&pd(k).getDay()===w0) delete S.days[k];
-  // すでに開いたことのある、これから先の同じ曜日にも反映する（カラー・欠席・お休みのある日はそのまま）
-  const inFut=k=>k>cur&&pd(k).getDay()===w0;
-  const fut=[...new Set(S.lessons.filter(l=>inFut(l.date)).map(l=>l.date).concat(Object.keys(S.filled).filter(inFut)))].filter(k=>!S.holidays[k]).sort();
-  let msg=`${WD[w0]}曜日のレギュラーを登録しました。`;
-  // すでに開いた同じ曜日は、色・欠席・お休みも含めてすべてレギュラーで上書きする（「1つ戻す」で元に戻せる）
+  let msg=`${WD[w0]}曜日のレギュラーを登録しました。`+(kept.length?`\n変更（オレンジ）のある日付はそのままにしました。`:"");
+  // 変更のない同じ曜日は、レギュラーで上書きする（「1つ戻す」で元に戻せる）
   S.lessons=S.lessons.filter(l=>!fut.includes(l.date)&&!(l.orig&&fut.includes(l.orig.date))&&!(l.ghost&&fut.includes(l.ghost.date)));
   fut.forEach(k=>{ list0.forEach(r=>S.lessons.push(fromReg(k,r))); syncDayGrades(k); });  save(); renderShift(); say(msg);
 };
+// この日のコマを、その曜日のレギュラーで上書きする（「1つ戻す」で元に戻せる）
+$("applyReg").onclick=async()=>{
+  const w0=pd(cur).getDay(), reg=regForDate(cur);
+  if(!reg.length) return say(`${WD[w0]}曜日のレギュラーが登録されていません。`);
+  if(S.holidays[cur]) return say("お休みの日です。先にお休みを解除してください。");
+  const n=S.lessons.filter(l=>l.date===cur).length;
+  if(!await ask(`この日を ${WD[w0]}曜日のレギュラー（${reg.length}コマ）に戻します。`+(n?`\nいまある ${n} コマ（色・欠席・振替も含む）は消えます。`:""))) return;
+  S.lessons=S.lessons.filter(l=>l.date!==cur&&!(l.orig&&l.orig.date===cur)&&!(l.ghost&&l.ghost.date===cur));
+  reg.forEach(r=>S.lessons.push(fromReg(cur,r)));
+  delete S.days[cur]; S.filled[cur]=1;
+  syncDayGrades(cur); save(); renderShift(); say(`${WD[w0]}曜日のレギュラーを適用しました。`);
+};
 // その日の「通常の」メンバー（レギュラーと同じ形）を取り出す
-function memberList(d){
+function memberList(d,ls=S.lessons){
   const pick=l=>{ const p=l.orig||l; return {lane:p.lane,start:p.start,dur:p.dur,teacher:l.teacher,student:l.student,school:l.school,grade:l.grade,subject:l.subject} };
-  const a=S.lessons.filter(l=>l.date===d&&!l.off&&(!l.mark||l.copied)&&!(l.orig&&l.orig.date!==d)).map(pick);
-  S.lessons.filter(l=>l.orig&&l.orig.date===d&&l.date!==d&&!l.mark).forEach(l=>a.push(pick(l)));
+  const a=ls.filter(l=>l.date===d&&!l.off&&(!l.mark||l.copied)&&!(l.orig&&l.orig.date!==d)).map(pick);
+  ls.filter(l=>l.orig&&l.orig.date===d&&l.date!==d&&!l.mark).forEach(l=>a.push(pick(l)));
   return a.sort((x,y)=>x.lane-y.lane||x.start-y.start);
 }
 $("holiday").onclick=async()=>{
