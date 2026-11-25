@@ -80,7 +80,9 @@ section{padding:14px}
 .marq{position:absolute;border:1px solid #0a9be0;background:rgba(10,155,224,.15);pointer-events:none;z-index:20}
 /* 同じ生徒のコマどうしで時間が重なっている部分 */
 .blk .dup{position:absolute;left:0;right:0;pointer-events:none;z-index:4;background:repeating-linear-gradient(45deg,rgba(229,37,27,.45) 0 5px,rgba(229,37,27,.2) 5px 10px);border-top:2px solid #e5251b;border-bottom:2px solid #e5251b}
-#dupWarn{margin-top:8px;background:#fde8e7;border:1px solid #e5251b;color:#b3120a;border-radius:6px;padding:6px 10px;font-size:14px;font-weight:700}
+/* 画面の下に浮かべて出す（出たり消えたりしても、シフト表の位置が動かないように） */
+#dupWarn{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:55;width:max-content;max-width:calc(100vw - 32px);background:#fde8e7;border:1.5px solid #e5251b;color:#b3120a;border-radius:8px;padding:8px 14px;font-size:14px;font-weight:700;box-shadow:0 4px 16px rgba(0,0,0,.25);pointer-events:none}
+@media print{#dupWarn{display:none!important}}
 #clipInfo{background:#fff3cd;border:1px solid #f0d58a;border-radius:6px;padding:4px 10px;font-size:13px}
 .ghost b{font-family:"HG丸ｺﾞｼｯｸM-PRO","Kosugi Maru",sans-serif}
 .ghost{z-index:0;position:absolute;border:2px dashed #999;background:repeating-linear-gradient(45deg,#f3f3f3 0 6px,#e4e4e4 6px 12px);font-size:12px;color:#444;padding:4px;overflow:hidden;cursor:pointer}
