@@ -107,6 +107,90 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="App.config" />
+    <None Include="Resources\icon\icon.png" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+
+  <!--
+    アプリアイコン: Resources\icon\icon.png からビルド時に .ico を生成して exe に埋め込む。
+    PNG を差し替えれば次回ビルドで自動的に反映される。
+  -->
+  <PropertyGroup>
+    <AppIconSource>$(MSBuildProjectDirectory)\Resources\icon\icon.png</AppIconSource>
+    <ApplicationIcon>$(MSBuildProjectDirectory)\obj\icon\app.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <UsingTask TaskName="PngToIco" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Source ParameterType="System.String" Required="true" />
+      <Destination ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Reference Include="$(MSBuildFrameworkToolsPath)System.Drawing.dll" />
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.Drawing" />
+      <Using Namespace="System.Drawing.Drawing2D" />
+      <Using Namespace="System.Drawing.Imaging" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        int[] sizes = { 16, 24, 32, 48, 64, 128, 256 };
+        var frames = new byte[sizes.Length][];
+        using (var src = Image.FromFile(Source))
+        {
+          for (int i = 0; i < sizes.Length; i++)
+          {
+            int s = sizes[i];
+            using (var bmp = new Bitmap(s, s, PixelFormat.Format32bppArgb))
+            {
+              using (var g = Graphics.FromImage(bmp))
+              {
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                g.SmoothingMode = SmoothingMode.HighQuality;
+                g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                g.CompositingQuality = CompositingQuality.HighQuality;
+                g.DrawImage(src, 0, 0, s, s);
+              }
+              using (var ms = new MemoryStream())
+              {
+                bmp.Save(ms, ImageFormat.Png);
+                frames[i] = ms.ToArray();
+              }
+            }
+          }
+        }
+
+        Directory.CreateDirectory(Path.GetDirectoryName(Destination));
+        using (var fs = File.Create(Destination))
+        using (var w = new BinaryWriter(fs))
+        {
+          // ICONDIR
+          w.Write((short)0);
+          w.Write((short)1);
+          w.Write((short)sizes.Length);
+          // ICONDIRENTRY
+          int offset = 6 + 16 * sizes.Length;
+          for (int i = 0; i < sizes.Length; i++)
+          {
+            int s = sizes[i];
+            w.Write((byte)(s >= 256 ? 0 : s));
+            w.Write((byte)(s >= 256 ? 0 : s));
+            w.Write((byte)0);
+            w.Write((byte)0);
+            w.Write((short)1);
+            w.Write((short)32);
+            w.Write(frames[i].Length);
+            w.Write(offset);
+            offset += frames[i].Length;
+          }
+          foreach (var f in frames) w.Write(f);
+        }
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
+  <Target Name="GenerateAppIcon" BeforeTargets="CoreCompile;PrepareForBuild" Inputs="$(AppIconSource)" Outputs="$(ApplicationIcon)">
+    <PngToIco Source="$(AppIconSource)" Destination="$(ApplicationIcon)" />
+    <ItemGroup>
+      <FileWrites Include="$(ApplicationIcon)" />
+    </ItemGroup>
+  </Target>
 </Project>
