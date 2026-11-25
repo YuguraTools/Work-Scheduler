@@ -232,6 +232,45 @@ body.ro .ro-badge{display:inline-block}
 .cal-legend .hol2{background:#e33;color:#fff;border-radius:3px;padding:0 4px;font-size:11px}
 .cal-hint{margin-top:8px;font-size:11px;color:#888}
 @media (max-width:700px){ .side{position:static;width:100%;margin-top:6px} .cal .d{height:36px} }
+/* テスト日程表（授業日程） */
+.termWrap{display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap}
+.termSide{width:380px;flex:none;background:#fff;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,.08);padding:14px 16px}
+.termMain{flex:1;min-width:320px}
+.titem{border:1px solid #dde3ea;border-radius:8px;padding:8px 10px;margin-top:8px;display:flex;gap:10px;align-items:flex-start;background:#fff}
+.titem.on{border-color:var(--blue);background:#f2f9fe}
+.titem .chk{transform:scale(1.3);margin-top:4px}
+.titem .bd{flex:1;min-width:0;font-size:13px;line-height:1.5}
+.titem .bd b{font-size:15px}
+.titem .kd{display:inline-block;font-size:11px;border-radius:4px;padding:0 5px;margin-left:6px;color:#fff;background:#0a9be0;vertical-align:1px}
+.titem .kd.k3{background:#e0820a}
+.titem .acts{display:flex;gap:4px;margin-top:4px}
+.titem .acts button{padding:3px 8px;font-size:13px}
+.tprev{display:flex;flex-wrap:wrap;gap:10px;zoom:.62}
+.tcw{position:relative;cursor:pointer;outline:3px solid transparent;border-radius:2px}
+.tcw:hover{outline-color:#9fd3ef}
+.tcw .ck{position:absolute;left:-10px;top:-10px;z-index:2;width:40px;height:40px;border-radius:50%;background:var(--blue);color:#fff;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:900;line-height:1;pointer-events:none}
+.tcw.skip .ck{background:#fff;color:transparent;border:3px solid #999}
+.tcw.skip .tcard{opacity:.3}
+.tprev{padding:10px 0 0 10px}
+.tgrp{margin:14px 0 6px;border-left:6px solid var(--blue);padding-left:8px;font-size:18px}
+.tcard{width:81.6mm;height:117.3mm;padding:2mm;background:#fff;font-family:"BIZ UDPGothic","Yu Gothic","Meiryo",sans-serif;color:#000}
+.tcard table{width:100%;height:100%;border-collapse:collapse;table-layout:fixed;border:.5mm solid #000}
+.tcard td{border:.25mm solid #000;padding:0 1.2mm;overflow:hidden;white-space:nowrap;font-size:3.6mm;vertical-align:middle}
+.tcard .fx{overflow:hidden;white-space:nowrap}
+.tcard tr.th td{text-align:center;font-weight:bold;font-size:4.4mm;height:10mm}
+.tcard tr.tn td{font-weight:bold;font-size:4.2mm;height:10mm;text-align:center}
+.tcard td.tm,.tcard td.sb{text-align:center}
+.tcard .two{font-size:2.9mm;line-height:1.15}
+.tcard .off{font-weight:bold}
+#printArea .b4page{width:257mm;height:364mm;padding:6mm;display:grid;grid-template-columns:repeat(3,81.6mm);grid-template-rows:repeat(3,117.3mm);break-after:page;page-break-after:always;overflow:hidden}
+#printArea .b4page:last-child{break-after:auto;page-break-after:auto}
+.tdcal .d.we{background:#f4f4f4;color:#ccc;cursor:not-allowed}
+.tdcal{touch-action:auto}
+.tdcal .d.rng{background:#d6eefb}
+.tdcal .d.in{background:#0a9be0;color:#fff}
+.tdcal .d .tn{position:absolute;left:3px;top:1px;font-size:10px}
+.tdcal .d.pad{visibility:hidden}
+@media (max-width:700px){ .termSide{width:100%} .tprev{zoom:.4} }
 </style>
 </head>
 <body>
@@ -241,6 +280,7 @@ body.ro .ro-badge{display:inline-block}
       <button data-tab="shift" class="on">シフト表</button>
       <button data-tab="notice" class="ed">お知らせ印刷 <span id="badge"></span></button>
       <button data-tab="furi" class="ed">振替未設定 <span id="furiBadge"></span></button>
+      <button data-tab="term" class="ed">テスト日程表</button>
     </div>
     <div class="right"><span id="bkInfo" class="note ed pc" title="毎晩23:59にGoogleドライブ「湯口塾 詫間シフトバックアップ」へ自動保存" hidden></span><button class="ed" id="btnBackup" title="今の状態をGoogleドライブ「湯口塾 詫間シフトバックアップ」に保存" hidden>🗂 今すぐバックアップ</button><span id="status" class="note"></span>
       <button id="btnPeople" class="ed">👥 生徒・先生</button>
@@ -287,6 +327,22 @@ body.ro .ro-badge{display:inline-block}
     </div>
   </section>
 
+  <section id="tab-term" hidden>
+    <div class="termWrap">
+      <div class="termSide">
+        <h2 style="margin:0 0 4px">テスト日程表</h2>
+        <div class="note" style="margin-bottom:10px">学校ごとにテストの日を登録すると、その前後の授業日の「授業日程」を生徒ごとに作ります。期間中の変更は、お知らせ（1件1枚）には出さず、この日程表にまとめます。</div>
+        <button id="tAdd" class="primary">＋ テスト期間を追加</button>
+        <div id="tList"></div>
+      </div>
+      <div class="termMain">
+        <div class="ntools"><button id="tPrint" class="primary">🖨 日程表を印刷（B4縦・9人ずつ）</button><span id="tCount" class="note"></span></div>
+        <div class="note" style="margin-bottom:6px">左の一覧でチェックした期間の生徒が並びます。表をクリックすると、印刷する（左上に✓）／しないが切り替わります。</div>
+        <div id="tPreview"></div>
+      </div>
+    </div>
+  </section>
+
   <section id="tab-notice" hidden>
     <div class="ntools" id="nScope"><button id="scDay">この日のお知らせ</button><button id="scAll">📋 お知らせ一覧（すべての日）</button></div>
     <div class="nav" id="nNav" style="margin-bottom:8px">
@@ -329,6 +385,23 @@ body.ro .ro-badge{display:inline-block}
   <div style="margin:8px 0"><button id="pBack">◀ 月の一覧に戻る</button></div>
   <label class="note" style="display:block;margin-bottom:6px"><input type="checkbox" id="pWorkOnly" checked> 複数日のときは授業日だけ印刷する</label>
   <div class="dlgbtns"><div><button id="pCur">📅 表示中の日付を選択</button></div><div><button id="pCancel">キャンセル</button><button id="pGo" class="primary">印刷する</button></div></div>
+</dialog>
+
+<dialog id="termDlg" style="width:min(560px,96vw)">
+  <h3 id="tdTitle">テスト期間の追加</h3>
+  <div class="form">
+    <label>種類</label><div><label style="margin-right:12px"><input type="radio" name="tdKind" value="中間"> 中間テスト（2日）</label><label><input type="radio" name="tdKind" value="期末"> 期末テスト（3日）</label></div>
+    <label>名前</label><input type="text" id="tdName" placeholder="例：2学期期末">
+    <label>学校</label><div id="tdSchools"></div>
+    <label>学年</label><div><span id="tdGrades"></span><div class="note">選ばなければ全学年が対象です</div></div>
+  </div>
+  <h4 style="margin:12px 0 4px">テストの日</h4>
+  <div id="tdText" style="font-weight:700"></div>
+  <div class="pcal-head" style="margin-top:6px"><button id="tdPrev">◀</button><b id="tdYM"></b><button id="tdNext">▶</button></div>
+  <div id="tdCal" class="pcal tdcal"></div>
+  <div class="note" style="margin-top:6px">テスト後2日目まで、合計11授業日を反映します。</div>
+  <div id="tdRange" style="margin-top:6px;font-size:14px;line-height:22px;height:22px;overflow:hidden;white-space:nowrap"></div>
+  <div class="dlgbtns"><div></div><div><button id="tdCancel">キャンセル</button><button id="tdSave" class="primary">保存</button></div></div>
 </dialog>
 
 <dialog id="editDlg">
@@ -400,6 +473,7 @@ body.ro .ro-badge{display:inline-block}
   <div class="form">
     <label>授業日</label><div id="sWork"></div>
     <label>標準の表示時間</label><div><select id="sFrom"></select> 〜 <select id="sTo"></select></div>
+    <label>テスト日程表</label><div><input type="number" id="sTermDays" min="3" max="20" style="width:60px"> 授業日分（最後のテストの日の <input type="number" id="sTermAfter" min="0" max="10" style="width:52px"> 授業日あとまで）</div>
     <label>お知らせ</label><div><button id="btnNoticeSet">🖨 お知らせ用紙の設定を開く…</button></div>
     <input type="hidden" id="sLHead"><input type="hidden" id="sLFoot">
   </div>
@@ -448,7 +522,7 @@ const MON_REG=[];
 const CLOUD = false; // ダウンロード版（このパソコンのブラウザに保存）
 let canWrite = true;
 let DB = null;
-function emptyS(){ return {settings:{workdays:[1,2,3,4,5,6],lanes:12,from:17,to:22,fmt:"24",hon:"さん",closing:"",reason:"個別指導時間の変更です",lineHead:"",lineFoot:"",teachers:[]},days:{},lessons:[],regular:{},filled:{},holidays:{},extra:{}} }
+function emptyS(){ return {settings:{workdays:[1,2,3,4,5,6],lanes:12,from:17,to:22,fmt:"24",hon:"さん",closing:"",reason:"個別指導時間の変更です",lineHead:"",lineFoot:"",teachers:[],termDays:11,termAfter:2},days:{},lessons:[],regular:{},filled:{},holidays:{},extra:{}} }
 function normalize(){
   const d=emptyS();
   S.settings={...d.settings,...(S.settings||{})};
@@ -460,6 +534,8 @@ function normalize(){
   if(!Array.isArray(S.teachers)) S.teachers=(S.settings.teachers||[]).map(name=>({id:uid(),name,kana:""}));
   for(const k of ["days","regular","regularCfg","regularSince","filled","holidays","extra","lineNames"]) if(!S[k]) S[k]={};
   if(!S.lessons) S.lessons=[];
+  if(!Array.isArray(S.terms)) S.terms=[];
+  S.terms.forEach(t=>{ for(const k of ["tests","schools","grades","skip"]) if(!Array.isArray(t[k])) t[k]=[]; });
   if((+S.settings.lanes||0)<12) S.settings.lanes=12; // 1人分の幅を狭くして12列に
   if(S.settings.reason==="テストにともなう個別の時間変更です") S.settings.reason="個別指導時間の変更です";
 }
@@ -499,7 +575,7 @@ function persist(key){
   if(key&&String(key).startsWith("txt-")) persistTimer=setTimeout(syncCloud,1200); else syncCloud();
 }
 function updateUndo(){ const b=document.getElementById("btnUndo"); if(b) b.disabled=!undoStack.length; const r=document.getElementById("btnRedo"); if(r) r.disabled=!redoStack.length; }
-function rerender(){ if(!document.getElementById("tab-notice").hidden) renderNotice(); else if(!document.getElementById("tab-furi").hidden) renderFuri(); else renderShift(); }
+function rerender(){ if(!document.getElementById("tab-term").hidden) renderTerm(); else if(!document.getElementById("tab-notice").hidden) renderNotice(); else if(!document.getElementById("tab-furi").hidden) renderFuri(); else renderShift(); }
 function undo(){
   if(!undoStack.length||!canWrite) return;
   redoStack.push(lastJSON);
@@ -610,7 +686,7 @@ function applyRemote(first){
 }
 function setReadonly(){
   canWrite=false; document.body.classList.add("ro"); setStatus("");
-  if(!document.getElementById("tab-notice").hidden||!document.getElementById("tab-furi").hidden) showTab("shift"); else renderShift();
+  if(!document.getElementById("tab-notice").hidden||!document.getElementById("tab-furi").hidden||!document.getElementById("tab-term").hidden) showTab("shift"); else renderShift();
 }
 document.addEventListener("close",()=>{ if(pendingRemote&&!busy()) setTimeout(()=>{ if(pendingRemote&&!busy()) applyRemote(); },0); },true);
 async function initCloud(){
@@ -656,6 +732,8 @@ function dayCfg(d){ return S.days[d] || (S.regularCfg&&S.regularCfg[pd(d).getDay
 function subjName(s){ return [...(s||"")].map(c=>SUBJ[c]||c).join("・") }
 function esc(s){ return String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])) }
 function isGrey(l){ return !!(l.mark||l.orig||l.off) }
+// お知らせ（1件1枚）がまだ必要か。テスト期間の中の変更は日程表にまとめるので出さない
+function needNotice(l){ return isGrey(l)&&!l.printed&&!l.noNotice&&!inTerm(l) }
 
 // ---------- シフト表の描画 ----------
 const grid = document.getElementById("grid");
@@ -707,7 +785,7 @@ function gridHTML(d){
   (PRINTING?[...day,...ghostPseudo(d)]:day).forEach(l=>{
     bl+=`<div class="blk ${isGrey(l)?"grey":""} ${clash.has(l.id)?"clash":""} ${clip&&clip.mode==="cut"&&(clip.ids||[clip.id]).includes(l.id)?"cutting":""} ${gsel.has(l.id)?"msel":""} ${!PRINTING&&schoolFilter.size&&!schoolFilter.has(l.school||"")?"dim":""}" data-id="${l.id}" style="left:${l.lane*LANEW+(LANEW<100?10:20)}px;top:${(l.start-from)*PPM}px;width:${LANEW-(LANEW<100?6:12)}px;height:${l.dur*PPM}px">
       ${blkInner(l)}
-      ${isGrey(l)&&!l.printed&&!l.noNotice?'<span class="udot"></span>':""}
+      ${needNotice(l)?'<span class="udot"></span>':""}
       ${l.off?'<span class="off">お休み</span>':""}
       ${l.absent?'<div class="abs"></div>':""}${l.gslash?'<div class="abs k"></div>':""}
       <div class="rzt"></div><div class="rz"></div></div>`;
@@ -775,7 +853,7 @@ function renderCal(){
   const [y,m]=calYM.split("-").map(Number);
   const first=new Date(y,m-1,1), days=new Date(y,m,0).getDate(), today=ymd(new Date());
   const cnt={}, chg={}, unp={};
-  S.lessons.forEach(l=>{ if(l.date.startsWith(calYM)&&!(()=>{ const st=findStu(l.student,l.school); return st&&graduated(st,l.date); })()){ cnt[l.date]=(cnt[l.date]||0)+1; if(isGrey(l)){ chg[l.date]=1; if(!l.printed&&!l.noNotice) unp[l.date]=1; } } });
+  S.lessons.forEach(l=>{ if(l.date.startsWith(calYM)&&!(()=>{ const st=findStu(l.student,l.school); return st&&graduated(st,l.date); })()){ cnt[l.date]=(cnt[l.date]||0)+1; if(isGrey(l)){ chg[l.date]=1; if(needNotice(l)) unp[l.date]=1; } } });
   let h=`<div class="cal-head"><button id="calPrev">◀</button><b>${y}年${m}月</b><button id="calNext">▶</button></div><div class="cal">`;
   h+=WD.map((w,i)=>`<div class="wh ${i===0?"sun":i===6?"sat":""}">${w}</div>`).join("");
   for(let i=0;i<first.getDay();i++) h+="<div></div>";
@@ -1401,7 +1479,7 @@ function lineText(l){
   return [st.lineHead,...ln.map((t,i)=>i===0||/[。！!）)]$/.test(t)?t:t+"。"),st.lineFoot].filter(Boolean).join("\n");
 }
 let scopeAll=true;
-function targets(all,incHidden){ return S.lessons.filter(l=>isGrey(l)&&(incHidden||!l.noNotice)&&((all??scopeAll)||l.date===cur||(l.furikae&&l.orig&&l.orig.date===cur))).sort((a,b)=>(a.date+String(a.start).padStart(4,"0")).localeCompare(b.date+String(b.start).padStart(4,"0"))) }
+function targets(all,incHidden){ return S.lessons.filter(l=>isGrey(l)&&(incHidden||(!l.noNotice&&!inTerm(l)))&&((all??scopeAll)||l.date===cur||(l.furikae&&l.orig&&l.orig.date===cur))).sort((a,b)=>(a.date+String(a.start).padStart(4,"0")).localeCompare(b.date+String(b.start).padStart(4,"0"))) }
 function updateBadge(){ const n=targets(true).filter(l=>!l.printed).length; // すべての日程の未印刷の数
   $("badge").textContent=n||""; const f=S.lessons.filter(l=>l.absent).length; $("furiBadge").textContent=f||""; }
 // 振替未設定（欠席のまま）の一覧
@@ -1436,8 +1514,8 @@ function renderNotice(){
   $("nNav").style.display=f==="all"&&!scopeAll?"":"none"; $("nDate").value=cur;
   $("scDay").className=scopeAll?"":"primary"; $("scAll").className=scopeAll?"primary":"";
   const all=targets(undefined,f==="all");
-  if(!selInit){ all.filter(l=>!l.printed&&!l.noNotice).forEach(l=>selected.add(l.id)); selInit=true; }
-  const list=f==="all"?all.filter(l=>l.printed||l.noNotice):all.filter(l=>!l.printed);
+  if(!selInit){ all.filter(l=>!l.printed&&!l.noNotice&&!inTerm(l)).forEach(l=>selected.add(l.id)); selInit=true; }
+  const list=f==="all"?all.filter(l=>l.printed||l.noNotice||inTerm(l)):all.filter(l=>!l.printed);
   visIds=new Set(list.map(l=>l.id));
   const box=$("nList");
   if(!list.length){ box.innerHTML=`<div class="empty">${scopeAll?"":dJ(cur)+" に"}お知らせが必要な変更はありません。シフト表でコマの日時を動かすと、ここに自動で並びます。</div>`; }
@@ -1445,9 +1523,9 @@ function renderNotice(){
     const head=scopeAll&&(i===0||list[i-1].date!==l.date)?`<h3 style="margin:16px 0 6px;border-left:6px solid var(--blue);padding-left:8px">${dJ(l.date)}</h3>`:"";
     const ln=linesOf(l);
     const kind=l.off?"お休み":l.furikae&&l.orig?`振替 ${dShort(l.orig.date)} ${t24(l.orig.start)} → ${dShort(l.date)} ${t24(l.start)}`:l.addl?`追加授業 ${dShort(l.date)} ${t24(l.start)}`:l.orig?`${dShort(l.orig.date)} ${t24(l.orig.start)} → ${dShort(l.date)} ${t24(l.start)}`:`${l.copied?"コピー":"振替追加"} ${dShort(l.date)} ${t24(l.start)}`;
-    return head+`<div class="ncard ${l.printed||l.noNotice?"printed":""}" data-id="${l.id}">
+    return head+`<div class="ncard ${l.printed||l.noNotice||inTerm(l)?"printed":""}" data-id="${l.id}">
       <input type="checkbox" class="chk" ${selected.has(l.id)?"checked":""}>
-      <div class="body"><div class="sum">${esc(l.student)}（${esc(l.teacher)}）　${kind}${l.printed?`<small>印刷済み ${esc(l.printed)}</small>`:""}${l.lines?`<small>文面を手直し済み</small>`:""}${l.lineSent?`<small style="color:#06a24a">LINE送信済み</small>`:""}${l.noNotice?`<small style="color:#c00">お知らせ解除中</small>`:""}</div>
+      <div class="body"><div class="sum">${esc(l.student)}（${esc(l.teacher)}）　${kind}${l.printed?`<small>印刷済み ${esc(l.printed)}</small>`:""}${l.lines?`<small>文面を手直し済み</small>`:""}${l.lineSent?`<small style="color:#06a24a">LINE送信済み</small>`:""}${l.noNotice?`<small style="color:#c00">お知らせ解除中</small>`:""}${inTerm(l)?`<small style="color:#0a7a8a">テスト期間（日程表）</small>`:""}</div>
       ${ln.map((t,i)=>`<input class="ln" data-i="${i}" value="${esc(t)}">`).join("")}
       <div class="linebox">
         <div class="row"><b style="color:#06a24a">LINE</b> 送り先：<input class="lname" placeholder="LINEの表示名をメモ（例：吉武 母）" value="${esc(S.lineNames[l.student]||"")}"></div>
@@ -1661,7 +1739,7 @@ function pRender(){
   let h=WD.map((w,i)=>`<div class="wh ${i===0?"sun":i===6?"sat":""}">${w}</div>`).join("");
   for(let i=0;i<first.getDay();i++) h+="<div></div>";
   const chg={}, unp={};
-  S.lessons.forEach(l=>{ if(l.date.startsWith(pYM)&&isGrey(l)){ chg[l.date]=1; if(!l.printed&&!l.noNotice) unp[l.date]=1; } });
+  S.lessons.forEach(l=>{ if(l.date.startsWith(pYM)&&isGrey(l)){ chg[l.date]=1; if(needNotice(l)) unp[l.date]=1; } });
   for(let dd=1;dd<=days;dd++){
     const ds=`${pYM}-${String(dd).padStart(2,"0")}`, w=pd(ds).getDay();
     h+=`<div class="d ${w===0?"sun":w===6?"sat":""} ${isWork(ds)?"":"off"} ${ds===today?"today":""} ${chg[ds]?"chg":""} ${ds>=a&&ds<=b?"in":""}" data-d="${ds}">${dd}${S.holidays[ds]?'<span class="hol">休</span>':""}${unp[ds]?'<span class="dot"></span>':""}</div>`;
@@ -1767,11 +1845,225 @@ async function backupNow(){
 }
 $("btnBackup").onclick=backupNow;
 
+// ---------- テスト日程表（学校ごとのテスト期間・生徒別の授業日程） ----------
+const TEST_N={"中間":2,"期末":3};
+const isWeekday=s=>{ const w=pd(s).getDay(); return w>=1&&w<=5; };
+const isClassDay=s=>isWork(s)||!!S.extra[s];
+// 表にする授業日：最後のテストの日の termAfter 授業日あとまでを終わりにして、termDays 授業日分さかのぼる
+function termDays(t){
+  const ts=[...(t.tests||[])].sort(); if(!ts.length) return [];
+  const n=Math.max(1,+S.settings.termDays||11), after=Math.max(0,+S.settings.termAfter||0);
+  let end=ts[ts.length-1], k=0;
+  for(let i=0;i<60&&k<after;i++){ end=addDays(end,1); if(isClassDay(end)) k++; }
+  const out=[];
+  for(let d=end,i=0;i<120&&out.length<n;i++,d=addDays(d,-1)) if(isClassDay(d)) out.unshift(d);
+  return out;
+}
+// お知らせの判定で何度も呼ばれるので、データが変わるまで結果を覚えておく
+let spanCache=new Map(), spanTag=null;
+function termSpan(t){
+  if(spanTag!==lastJSON){ spanCache=new Map(); spanTag=lastJSON; }
+  const key=(t.tests||[]).join(",");
+  if(!spanCache.has(key)){ const ds=termDays(t); spanCache.set(key,ds.length?[ds[0],ds[ds.length-1]]:null); }
+  return spanCache.get(key);
+}
+const termHit=(t,school,grade)=>t.schools.includes(school||"")&&(!t.grades.length||t.grades.includes(grade||""));
+// そのコマが、学校のテスト期間の中の変更か（期間の外とまたぐ振替は、お知らせを出す）
+function inTerm(l){
+  if(!S.terms||!S.terms.length) return false;
+  return S.terms.some(t=>{
+    if(!termHit(t,l.school,l.grade)) return false;
+    const sp=termSpan(t); if(!sp) return false;
+    const inn=d=>d>=sp[0]&&d<=sp[1];
+    return inn(l.date)&&(!l.orig||inn(l.orig.date));
+  });
+}
+function gakki(s){ const m=pd(s).getMonth()+1; return m>=4&&m<=7?"1学期":m>=8?"2学期":"3学期"; }
+const autoTermName=(kind,tests)=>tests&&tests.length?gakki([...tests].sort()[0])+kind:kind;
+function dJP(s){ const d=pd(s); return (d.getMonth()+1)+"月"+d.getDate()+"日（"+WD[d.getDay()]+"）"; }
+const zen=s=>String(s||"").replace(/[0-9]/g,c=>String.fromCharCode(c.charCodeAt(0)+0xFEE0));
+const skipKey=(name,school)=>name+"|"+(school||"");
+
+// 期間の生徒ごとのカード（未表示の日のレギュラーも含める）
+function termCards(t){
+  const days=termDays(t), set=new Set(days), map=new Map();
+  const add=l=>{ const k=skipKey(l.student,l.school); if(!map.has(k)) map.set(k,{name:l.student,school:l.school||"",grade:l.grade||"",rows:[]}); };
+  days.forEach(d=>withDay(d,()=>S.lessons.forEach(l=>{
+    if(!l.student||!termHit(t,l.school,l.grade)) return;
+    const o=l.ghost||l.orig;
+    if(l.date===d||(o&&o.date===d&&!set.has(l.date))) add(l);
+  })));
+  const cards=[...map.values()];
+  days.forEach(d=>withDay(d,()=>{
+    cards.forEach(c=>{
+      const mine=S.lessons.filter(l=>l.student===c.name&&(l.school||"")===c.school);
+      const act=mine.filter(l=>l.date===d&&!l.absent).sort((a,b)=>a.start-b.start);
+      if(act.length){
+        const items=[];
+        act.forEach(l=>{ const p=items[items.length-1];
+          if(p&&l.start<=p.e){ p.e=Math.max(p.e,l.start+l.dur); if(l.subject&&!p.sub.includes(l.subject)) p.sub.push(l.subject); }
+          else items.push({s:l.start,e:l.start+l.dur,sub:l.subject?[l.subject]:[]}); });
+        c.rows.push({d,items});
+      } else {
+        const away=S.holidays[d]||mine.some(l=>(l.date===d&&l.absent)||(l.date!==d&&[l.orig,l.ghost].some(o=>o&&o.date===d)));
+        c.rows.push({d,off:!!away});
+      }
+    });
+  }));
+  const ord=schoolOrder(), idx=n=>{ const i=ord.indexOf(n); return i<0?999:i; };
+  cards.forEach(c=>{ const st=findStu(c.name,c.school); if(st){ c.grade=gradeShow(st,days[0])||c.grade; c.st=st; } });
+  cards.sort((a,b)=>idx(a.school)-idx(b.school)||gradeKey(a.grade)-gradeKey(b.grade)||jaCmp(kanaKey(a.st||{name:a.name}),kanaKey(b.st||{name:b.name})));
+  return cards;
+}
+function cardHTML(t,c){
+  const n=c.rows.length||1, rh=(113.3-20-1)/n;
+  const rows=c.rows.map(r=>{
+    let tm="",sb="";
+    if(r.items&&r.items.length){
+      const two=r.items.length>1?" two":"";
+      tm=r.items.map(i=>`<div class="fx${two}">${t24(i.s)}～${t24(i.e)}</div>`).join("");
+      sb=r.items.map(i=>`<div class="fx${two}">${esc(i.sub.join("・"))}</div>`).join("");
+    } else if(r.off) tm=`<div class="fx off">休み</div>`;
+    return `<tr style="height:${rh}mm"><td class="dt"><div class="fx">${dJP(r.d)}</div></td><td class="tm">${tm}</td><td class="sb">${sb}</td></tr>`;
+  }).join("");
+  return `<div class="tcard"><table><colgroup><col style="width:39.5%"><col style="width:44.5%"><col style="width:16%"></colgroup>
+    <tr class="th"><td colspan="3"><div class="fx">Each One 授業日程</div></td></tr>
+    <tr class="tn"><td><div class="fx">${esc(c.school)}${esc(zen(c.grade))}</div></td><td colspan="2"><div class="fx">${esc(c.name)}</div></td></tr>${rows}</table></div>`;
+}
+// はみ出す文字は小さくする
+function fitCards(root){
+  root.querySelectorAll(".tcard .fx").forEach(el=>{
+    let fs=parseFloat(getComputedStyle(el).fontSize), n=0;
+    while(el.scrollWidth>el.clientWidth+1&&n++<30){ fs*=0.93; el.style.fontSize=fs+"px"; }
+  });
+}
+let termSel=new Set(), termSelInit=false;
+const termById=id=>(S.terms||[]).find(t=>t.id===id);
+const termFirst=t=>[...t.tests].sort()[0]||"";
+const termsSorted=()=>[...S.terms].sort((a,b)=>termFirst(b).localeCompare(termFirst(a)));
+// チェックした期間と、その生徒のカード
+function printList(){ return termsSorted().filter(t=>termSel.has(t.id)).map(t=>({t,cards:termCards(t)})); }
+function renderTerm(){
+  if(!termSelInit){ const td=todayS(); S.terms.forEach(t=>{ const sp=termSpan(t); if(sp&&sp[1]>=td) termSel.add(t.id); }); termSelInit=true; }
+  for(const id of [...termSel]) if(!termById(id)) termSel.delete(id);
+  const list=termsSorted();
+  $("tList").innerHTML=list.length?list.map(t=>{
+    const sp=termSpan(t), ts=[...t.tests].sort();
+    return `<div class="titem ${termSel.has(t.id)?"on":""}" data-id="${t.id}"><input type="checkbox" class="chk" ${termSel.has(t.id)?"checked":""}>
+      <div class="bd"><b>${esc(t.name||t.kind)}</b><span class="kd ${t.kind==="期末"?"k3":""}">${esc(t.kind)}</span>${t.printed?`<small class="note">　印刷済み ${esc(t.printed)}</small>`:""}<br>
+      ${esc(t.schools.join("・")||"（学校なし）")}${t.grades.length?"　"+esc(t.grades.join("・")):"　全学年"}<br>
+      テスト：${ts.map(dShort).join("・")||"（未設定）"}<br>
+      <span class="note">表の期間：${sp?dShort(sp[0])+"～"+dShort(sp[1]):"-"}</span>
+      <div class="acts"><button class="tEdit">編集</button><button class="tDel danger">削除</button></div></div></div>`;
+  }).join(""):'<div class="empty" style="margin-top:8px">まだテスト期間がありません。「＋ テスト期間を追加」から登録してください。</div>';
+  const groups=printList(); let h="", total=0;
+  groups.forEach(({t,cards})=>{
+    h+=`<div class="tgrp">${esc(t.name||t.kind)}（${esc(t.schools.join("・"))}）</div>`;
+    if(!cards.length){ h+='<div class="note">この期間に授業がある生徒はいません。</div>'; return; }
+    h+=`<div class="tprev">`+cards.map(c=>{ const sk=t.skip.includes(skipKey(c.name,c.school)); if(!sk) total++;
+      return `<div class="tcw ${sk?"skip":""}" data-t="${t.id}" data-k="${esc(skipKey(c.name,c.school))}" title="クリックで 印刷する／しない を切り替え"><span class="ck">✓</span>${cardHTML(t,c)}</div>`; }).join("")+`</div>`;
+  });
+  $("tPreview").innerHTML=h||'<div class="empty">左の一覧で、印刷するテスト期間にチェックを入れてください。</div>';
+  $("tCount").textContent=`${total}人（B4 ${Math.ceil(total/9)}ページ）`;
+  fitCards($("tPreview"));
+}
+$("tList").addEventListener("change",e=>{
+  if(!e.target.classList.contains("chk")) return;
+  const id=e.target.closest(".titem").dataset.id; e.target.checked?termSel.add(id):termSel.delete(id); renderTerm();
+});
+$("tList").addEventListener("click",async e=>{
+  const it=e.target.closest(".titem"); if(!it) return; const t=termById(it.dataset.id); if(!t) return;
+  if(e.target.classList.contains("tEdit")) openTermDlg(t);
+  if(e.target.classList.contains("tDel")){
+    if(!await ask(`「${t.name||t.kind}」（${t.schools.join("・")}）を削除します。\n期間中の変更は、ふたたびお知らせ印刷に出るようになります。`)) return;
+    S.terms=S.terms.filter(x=>x.id!==t.id); save(); renderTerm();
+  }
+});
+// 表をクリックすると、印刷する／しないが切り替わる（左上のチェックが印刷する印）
+$("tPreview").addEventListener("click",e=>{
+  const w=e.target.closest(".tcw"); if(!w) return;
+  const t=termById(w.dataset.t); if(!t) return; const k=w.dataset.k, sk=t.skip.includes(k);
+  t.skip=t.skip.filter(x=>x!==k); if(!sk) t.skip.push(k);
+  save(); renderTerm();
+});
+$("tAdd").onclick=()=>openTermDlg(null);
+$("tPrint").onclick=()=>{
+  const groups=printList(), cards=[];
+  groups.forEach(({t,cards:cs})=>cs.forEach(c=>{ if(!t.skip.includes(skipKey(c.name,c.school))) cards.push(cardHTML(t,c)); }));
+  if(!cards.length) return say("印刷する生徒がいません。\n左の一覧でテスト期間にチェックを入れてください。");
+  let h=""; for(let i=0;i<cards.length;i+=9) h+=`<div class="b4page">${cards.slice(i,i+9).join("")}</div>`;
+  PA.innerHTML=h; fitCards(PA);
+  // この印刷だけ用紙をB4縦にする
+  const ps=document.createElement("style"); ps.textContent="@page{size:257mm 364mm;margin:0}"; document.head.appendChild(ps);
+  const done=()=>{ ps.remove(); window.removeEventListener("afterprint",done); };
+  window.addEventListener("afterprint",done);
+  window.print();
+  setTimeout(done,1500);
+  groups.forEach(({t})=>{ const x=termById(t.id); if(x) x.printed=stampNow(); }); save(); renderTerm();
+};
+
+// --- テスト期間の追加・編集 ---
+const tdDlg=$("termDlg");
+let TD=null, tdYM=null, tdNameAuto=true;
+function tdAuto(d){ const out=[]; let x=d; for(let i=0;i<20&&out.length<(TEST_N[TD.kind]||2);i++,x=addDays(x,1)) if(isWeekday(x)) out.push(x); return out; }
+function tdRender(){
+  TD.tests=[...new Set(TD.tests)].sort();
+  if(tdNameAuto){ TD.name=autoTermName(TD.kind,TD.tests); $("tdName").value=TD.name; }
+  document.querySelectorAll('input[name=tdKind]').forEach(r=>r.checked=r.value===TD.kind);
+  $("tdText").textContent=TD.tests.length?TD.tests.map(dShort).join("・")+`（${TD.tests.length}日）`:"カレンダーでテストの1日目を押してください";
+  const days=termDays(TD), rs=new Set(days);
+  // 枠が動かないよう、選ぶ前から同じ高さで表示しておく
+  $("tdRange").innerHTML=days.length?`表の期間：<b>${dShort(days[0])}～${dShort(days[days.length-1])}</b>（${days.length}授業日）`:`表の期間：<span class="note">テストの日を選ぶと表示されます</span>`;
+  const [y,m]=tdYM.split("-").map(Number), first=new Date(y,m-1,1), nd=new Date(y,m,0).getDate(), today=todayS(), ts=new Set(TD.tests);
+  $("tdYM").textContent=y+"年"+m+"月";
+  let h=WD.map((w,i)=>`<div class="wh ${i===0?"sun":i===6?"sat":""}">${w}</div>`).join("");
+  for(let i=0;i<first.getDay();i++) h+="<div></div>";
+  for(let dd=1;dd<=nd;dd++){
+    const ds=`${tdYM}-${String(dd).padStart(2,"0")}`, w=pd(ds).getDay(), we=!isWeekday(ds);
+    h+=`<div class="d ${w===0?"sun":w===6?"sat":""} ${we?"we":""} ${ds===today?"today":""} ${rs.has(ds)&&!ts.has(ds)?"rng":""} ${ts.has(ds)?"in":""}" data-d="${ds}">${dd}${S.holidays[ds]?'<span class="hol">休</span>':""}</div>`;
+  }
+  // 月によって5週・6週と高さが変わらないよう、いつも6週分の高さにする
+  for(let i=first.getDay()+nd;i<42;i++) h+=i%7===0?'<div class="d pad"></div>':"<div></div>";
+  $("tdCal").innerHTML=h;
+}
+function openTermDlg(t){
+  TD=t?JSON.parse(JSON.stringify(t)):{id:null,kind:"中間",name:"",tests:[],schools:[],grades:[],skip:[],printed:null};
+  tdNameAuto=!t||t.name===autoTermName(t.kind,t.tests);
+  $("tdTitle").textContent=t?"テスト期間の編集":"テスト期間の追加";
+  $("tdName").value=TD.name;
+  $("tdSchools").innerHTML=S.schools.length?schoolOrder().map(n=>`<label style="margin-right:10px;white-space:nowrap"><input type="checkbox" value="${esc(n)}" ${TD.schools.includes(n)?"checked":""}> ${esc(n)}</label>`).join(""):'<span class="note">「👥 生徒・先生」→「🏫 学校の管理」で学校を登録してください</span>';
+  $("tdGrades").innerHTML=["1年","2年","3年"].map(g=>`<label style="margin-right:10px"><input type="checkbox" value="${g}" ${TD.grades.includes(g)?"checked":""}> ${g}</label>`).join("");
+  tdYM=(TD.tests[0]||todayS()).slice(0,7);
+  tdRender(); tdDlg.showModal();
+}
+document.querySelectorAll('input[name=tdKind]').forEach(r=>r.onchange=()=>{ TD.kind=r.value; if(TD.tests.length) TD.tests=tdAuto(TD.tests[0]); tdRender(); });
+$("tdName").oninput=e=>{ TD.name=e.target.value; tdNameAuto=!e.target.value.trim(); };
+const tdMove=k=>{ const [y,m]=tdYM.split("-").map(Number); tdYM=ymd(new Date(y,m-1+k,1)).slice(0,7); tdRender(); };
+$("tdPrev").onclick=()=>tdMove(-1); $("tdNext").onclick=()=>tdMove(1);
+$("tdCancel").onclick=()=>tdDlg.close();
+// 押した日を1日目にして、土日をとばしてテストの日数分を選ぶ（もう一度押すと、その日から選び直す）
+$("tdCal").addEventListener("click",e=>{
+  const c=e.target.closest(".d"); if(!c||!c.dataset.d) return;
+  if(!isWeekday(c.dataset.d)) return; // 土日はテストをしない
+  TD.tests=tdAuto(c.dataset.d); tdRender();
+});
+$("tdSave").onclick=async()=>{
+  TD.schools=[...document.querySelectorAll("#tdSchools input:checked")].map(i=>i.value);
+  TD.grades=[...document.querySelectorAll("#tdGrades input:checked")].map(i=>i.value);
+  TD.name=$("tdName").value.trim()||autoTermName(TD.kind,TD.tests);
+  if(!TD.tests.length) return say("テストの日を選んでください。");
+  if(!TD.schools.length) return say("学校を選んでください。");
+  if(TD.id){ const i=S.terms.findIndex(x=>x.id===TD.id); if(i>=0) S.terms[i]=TD; else S.terms.push(TD); }
+  else { TD.id=uid(); S.terms.push(TD); }
+  termSel.add(TD.id);
+  save(); tdDlg.close(); renderTerm();
+};
+
 // ---------- タブ ----------
 function showTab(t){
   document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t));
-  $("tab-shift").hidden=t!=="shift"; $("tab-notice").hidden=t!=="notice"; $("tab-furi").hidden=t!=="furi";
-  if(t==="shift") renderShift(); else if(t==="furi") renderFuri(); else { selInit=false; selected.clear(); renderNotice(); }
+  $("tab-shift").hidden=t!=="shift"; $("tab-notice").hidden=t!=="notice"; $("tab-furi").hidden=t!=="furi"; $("tab-term").hidden=t!=="term";
+  if(t==="shift") renderShift(); else if(t==="furi") renderFuri(); else if(t==="term") renderTerm(); else { selInit=false; selected.clear(); renderNotice(); }
 }
 document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 
@@ -1808,7 +2100,7 @@ $("fileLoad").onchange=e=>{
 // ---------- 設定 ----------
 const sd=$("setDlg");
 $("btnSettings").onclick=async()=>{
-  const s=S.settings; $("sWork").innerHTML=WD.map((w,i)=>`<label style="margin-right:8px"><input type="checkbox" value="${i}" ${s.workdays.includes(i)?"checked":""}> ${w}</label>`).join(""); $("sFrom").value=s.from; $("sTo").value=s.to; $("sLHead").value=s.lineHead; $("sLFoot").value=s.lineFoot; showStoreInfo(); sd.showModal();
+  const s=S.settings; $("sWork").innerHTML=WD.map((w,i)=>`<label style="margin-right:8px"><input type="checkbox" value="${i}" ${s.workdays.includes(i)?"checked":""}> ${w}</label>`).join(""); $("sFrom").value=s.from; $("sTo").value=s.to; $("sLHead").value=s.lineHead; $("sLFoot").value=s.lineFoot; $("sTermDays").value=s.termDays; $("sTermAfter").value=s.termAfter; showStoreInfo(); sd.showModal();
 };
 function showStoreInfo(){
   if(!IS_APP) return;
@@ -1827,7 +2119,9 @@ $("sClose").onclick=async()=>{
   s.workdays=[...document.querySelectorAll("#sWork input:checked")].map(i=>+i.value);
   const f=+$("sFrom").value,t=+$("sTo").value; if(t>f){s.from=f;s.to=t}
   s.lineHead=$("sLHead").value; s.lineFoot=$("sLFoot").value;
-  save(); sd.close(); renderShift(); if(!$("tab-notice").hidden) renderNotice();
+  const td=Math.round(+$("sTermDays").value), ta=Math.round(+$("sTermAfter").value);
+  if(td>=3&&td<=20) s.termDays=td; if(ta>=0&&ta<=10) s.termAfter=ta;
+  save(); sd.close(); renderShift(); if(!$("tab-notice").hidden) renderNotice(); if(!$("tab-term").hidden) renderTerm();
 };
 // ---------- お知らせ用紙の設定（別ウィンドウ） ----------
 const nd=$("noticeDlg");
@@ -1862,7 +2156,7 @@ $("sTpl").onchange=e=>{
 $("sTplReset").onclick=async()=>{ tpl=DEFAULT_TPL; if(CLOUD){ try{ await DB.doc("app/template").delete(); }catch(e){} } else { AppStore.remove("tpl"); } renderSample(); say("元の用紙に戻しました。"); };
 $("sReset").onclick=async()=>{
   if(!await ask("すべてのコマのデータを消去します。（先に「ファイルに保存」でバックアップをおすすめします）")) return;
-  S={...emptyS(),settings:S.settings,regular:S.regular,regularSince:S.regularSince,students:S.students,teachers:S.teachers,schools:S.schools}; save(); sd.close(); renderShift();
+  S={...emptyS(),settings:S.settings,regular:S.regular,regularSince:S.regularSince,students:S.students,teachers:S.teachers,schools:S.schools,terms:S.terms}; save(); sd.close(); renderShift();
 };
 
 $("btnUndo").onclick=undo; $("btnRedo").onclick=redo;
