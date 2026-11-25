@@ -440,12 +440,9 @@ body.ro .ro-badge{display:inline-block}
     <label class="tmRow">日付</label><input type="date" id="fDate" class="tmRow">
     <label class="tmRow">開始時刻</label><input type="time" id="fStart" step="300" class="tmRow">
     <label class="tmRow">授業時間</label><select id="fDur" class="tmRow"></select>
-    <div id="editChecks" style="display:contents">
-    <label></label><label><input type="checkbox" id="fAbs"> 欠席（赤い斜線）</label>
-    </div>
   </div>
   <div class="dlgbtns">
-    <div><button id="dDelete" class="danger">削除</button><button id="dRevert">変更前に戻す</button><button id="dCut">✂ 切り取り</button><button id="dCopy">📄 コピー</button></div>
+    <div><button id="dDelete" class="danger">削除</button></div>
     <div><button id="dCancel">キャンセル</button><button id="dOk" class="primary">保存</button></div>
   </div>
   <div class="note" style="margin-top:6px">生徒・講師は、右上の「👥 生徒・先生」で登録した中から選びます。</div>
@@ -1152,7 +1149,7 @@ grid.addEventListener("contextmenu",e=>{
         {label:allAbs?`欠席を取り消す`:`🚫 欠席（赤い斜線）`,fn:()=>{ ls.forEach(x=>x.absent=!allAbs); save(); renderShift(); }},
         {label:`✂ 切り取り（振替する）`,fn:()=>setClipMulti("cut",ls)},
         {label:`📄 コピー（追加授業）`,fn:()=>setClipMulti("copy",ls)},
-        {label:`<span style="display:inline-block;width:12px;height:12px;background:#ffe4ba;border:1px solid #999;vertical-align:-1px"></span> オレンジにする`,fn:()=>{ ls.forEach(l=>{ if(!isGrey(l)){ l.mark=true; l.keepOrange=true; } l.rechg=false; l.first={date:l.date,start:l.start,dur:l.dur}; }); save(); renderShift(); }},
+        ...(ls.some(x=>x.orig)?[{label:`↩ 変更前に戻す`,fn:()=>{ ls.filter(x=>x.orig).forEach(revertLesson); }}]:[]),
         {label:`🗑 削除`,fn:async()=>{ if(!await ask(`選択した${n}コマを削除しますか？`)) return; S.lessons=S.lessons.filter(x=>!gsel.has(x.id)); gsel.clear(); save(); renderShift(); }},
       ]);
       return;
@@ -1161,7 +1158,7 @@ grid.addEventListener("contextmenu",e=>{
       {label:l.absent?"欠席を取り消す":"🚫 欠席（赤い斜線）",fn:()=>{ l.absent=!l.absent; save(); renderShift(); }},
       {label:"✂ 切り取り（振替する）",fn:()=>setClip("cut",l)},
       {label:"📄 コピー（追加授業）",fn:()=>setClip("copy",l)},
-      {label:'<span style="display:inline-block;width:12px;height:12px;background:#ffe4ba;border:1px solid #999;vertical-align:-1px"></span> オレンジにする',fn:()=>{ if(!isGrey(l)){ l.mark=true; l.keepOrange=true; } l.rechg=false; l.first={date:l.date,start:l.start,dur:l.dur}; save(); renderShift(); }},
+      ...(l.orig?[{label:"↩ 変更前に戻す",fn:()=>revertLesson(l)}]:[]),
       {label:"🗑 削除",fn:async()=>{ if(!await ask(`${l.student} のコマを削除しますか？`)) return; S.lessons=S.lessons.filter(x=>x!==l); save(); renderShift(); }},
     ]);
     return;
@@ -1246,10 +1243,8 @@ function openEdit(l,pre,fromGhost){
   $("fTeacher").value=x.teacher||""; $("fSubject").value=x.subject;
   $("fDate").value=x.date; refreshStudentOptions(x.student); $("fStart").value=t24(x.start).padStart(5,"0"); $("fDur").value=x.dur; editLane=+x.lane||0;
   document.querySelectorAll("#editDlg .tmRow").forEach(e=>e.style.display=l?"none":""); // 編集のときは、日付・時刻・時間はシフト表の操作で変える
-  $("fAbs").checked=!!(x.absent||x.off); $("editChecks").style.display=l&&!fromGhost?"contents":"none"; // 振替済みの元の枠から開いたときは、欠席のチェックは出さない
   $("origInfo").innerHTML=l&&l.orig?`<div class="origbox">変更前：${dJ(l.orig.date)} ${t24(l.orig.start)}〜${t24(l.orig.start+l.orig.dur)}</div>`:"";
-  $("dDelete").style.display=l?"":"none"; $("dCut").style.display=$("dCopy").style.display=l?"":"none";
-  $("dRevert").style.display=l&&l.orig?"":"none";
+  $("dDelete").style.display=l?"":"none";
   dlg.showModal();
 }
 ["fSchool","fGrade","fDate"].forEach(id=>$(id).addEventListener("change",()=>refreshStudentOptions()));
@@ -1264,14 +1259,14 @@ $("dOk").onclick=async()=>{
   const stu=findStu($("fStudent").value.trim());
   const v={teacher:$("fTeacher").value.trim(),student:$("fStudent").value.trim(),school:stu?stu.school:(editing?editing.school:""),grade:stu?gradeShow(stu,tp.date):(editing?editing.grade:""),subject:$("fSubject").value.trim()};
   tp.lane=freeLane(tp.date,tp.start,tp.dur,editLane,editing);
-  const off=false, mark=false, absent=$("fAbs").checked;
+  const off=false, mark=false, absent=false;
   if(editing){
     const l=editing;
     const textChanged=["student","subject"].some(k=>l[k]!==v[k]);
     Object.assign(l,v);
     applyChange(l,tp);
     if(off!==l.off||textChanged){ l.lines=null; l.printed=null; }
-    l.off=off; l.absent=absent;
+    l.off=off; // 欠席は右クリックメニューで切り替える（ここでは変えない）
   }else{
     S.lessons.push({id:uid(),...v,...tp,mark,off,absent,orig:null,lines:null,printed:null});
   }
@@ -1281,20 +1276,14 @@ $("dOk").onclick=async()=>{
 };
 $("dDelete").onclick=async()=>{
   if(!editing) return;
-  if(!await ask(`${editing.student} のコマを削除しますか？\n（お休みの場合は「お休み」にチェックしてください）`)) return;
+  if(!await ask(`${editing.student} のコマを削除しますか？\n（欠席の場合は、コマを右クリック→「欠席」を選んでください）`)) return;
   S.lessons=S.lessons.filter(x=>x!==editing); save(); dlg.close(); renderShift();
 };
-$("dCut").onclick=async()=>{ if(editing){ const l=editing; dlg.close(); setClip("cut",l); } };
-$("dCopy").onclick=async()=>{ if(editing){ const l=editing; dlg.close(); setClip("copy",l); } };
 // 振替・移動したコマを、変更前の日時に戻す
 function revertLesson(l){
   if(l.orig) Object.assign(l,{date:l.orig.date,start:l.orig.start,dur:l.orig.dur,lane:l.orig.lane});
   l.orig=null; l.rechg=false; l.first=null; l.furikae=false; l.ghost=null; l.lines=null; l.printed=null; save(); renderShift();
 }
-$("dRevert").onclick=async()=>{
-  const l=editing; if(!l||!l.orig) return;
-  dlg.close(); revertLesson(l);
-};
 
 // ---------- 生徒・先生・学校の登録 ----------
 // あいうえお順：カタカナもひらがなとして並べる
