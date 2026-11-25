@@ -1,0 +1,66 @@
+name: Build and Release
+
+# main にマージ（push）されたらビルドして GitHub Releases に公開する
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  build-release:
+    runs-on: windows-latest
+    env:
+      PROJECT: Work-Scheduler-Kanonji/Work-Scheduler-Kanonji.csproj
+      OUTPUT_DIR: Work-Scheduler-Kanonji/bin/Release
+      APP_NAME: Work-Scheduler-Kanonji
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set version
+        id: version
+        shell: pwsh
+        run: |
+          $version = "1.0.${{ github.run_number }}"
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "tag=v$version" >> $env:GITHUB_OUTPUT
+
+          # exe のバージョン情報にも反映する
+          $path = "Work-Scheduler-Kanonji/Properties/AssemblyInfo.cs"
+          $content = Get-Content $path -Raw -Encoding UTF8
+          $content = $content -replace 'AssemblyVersion\("[^"]*"\)', "AssemblyVersion(""$version.0"")"
+          $content = $content -replace 'AssemblyFileVersion\("[^"]*"\)', "AssemblyFileVersion(""$version.0"")"
+          [System.IO.File]::WriteAllText((Resolve-Path $path), $content, (New-Object System.Text.UTF8Encoding $true))
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Build (Release)
+        run: msbuild ${{ env.PROJECT }} /restore /p:Configuration=Release /p:Platform=AnyCPU /m /v:minimal
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $stage = "package/${{ env.APP_NAME }}"
+          New-Item -ItemType Directory -Force $stage | Out-Null
+          Copy-Item "${{ env.OUTPUT_DIR }}/*" $stage -Recurse -Exclude *.pdb
+          Compress-Archive -Path $stage -DestinationPath "${{ env.APP_NAME }}-${{ steps.version.outputs.tag }}.zip"
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          gh release create "${{ steps.version.outputs.tag }}" `
+            "${{ env.APP_NAME }}-${{ steps.version.outputs.tag }}.zip" `
+            --target "${{ github.sha }}" `
+            --title "${{ steps.version.outputs.tag }}" `
+            --generate-notes
