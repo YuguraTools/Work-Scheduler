@@ -122,6 +122,31 @@ dialog h3{margin:0 0 12px}
 #printArea .page:last-child{break-after:auto;page-break-after:auto}
 #printArea .daypage{width:297mm;height:210mm;padding:8mm;overflow:hidden;break-after:page;page-break-after:always}
 #printArea .daypage:last-child{break-after:auto;page-break-after:auto}
+/* シフト表の印刷（A4縦・14:00〜22:00 固定。紙のシフト表と同じ形） */
+#printArea .shpage{width:210mm;height:297mm;padding:9mm 10mm 0 8mm;box-sizing:border-box;overflow:hidden;break-after:page;page-break-after:always;font-family:"BIZ UDPGothic","Yu Gothic","Meiryo",sans-serif;color:#000;background:#fff}
+#printArea .shpage:last-child{break-after:auto;page-break-after:auto}
+.shpage .sh-head{display:flex;align-items:baseline;height:15mm;font-size:4mm;white-space:nowrap}
+.shpage .sh-head b{font-size:5.6mm;margin:0 1.2mm 0 2.5mm}
+.shpage .sh-head b:first-child{margin-left:0}
+.shpage .sh-head .cnt{margin-left:auto}
+.shpage .sh-head .tch{display:flex;gap:4mm;margin-left:12mm;align-self:flex-start;padding-top:1mm;overflow:hidden}
+.shpage .sh-head .tc{display:flex;flex-direction:column;align-items:center;font-size:3.6mm;line-height:1.25}
+.shpage .sh-head .tc .tm{font-size:3mm}
+.shpage .sh-grid{position:relative}
+.shpage .sh-ax{position:absolute;left:0;width:12mm;text-align:right;transform:translateY(-50%);font-size:3mm;line-height:1}
+.shpage .sh-hl{position:absolute;left:14mm;right:0;height:0;border-top:.15mm dashed #555}
+.shpage .sh-hl.h{left:13mm;border-top:.3mm solid #000}
+.shpage .sh-hl.hh{left:13mm;border-top:.45mm solid #000}
+.shpage .sh-lanes{position:absolute;left:14mm;right:0;top:0;bottom:0;overflow:hidden}
+.shpage .sh-b{position:absolute;background:#fff;border:.35mm solid #000;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden}
+.shpage .sh-b.grey{background:#ffe4ba}
+.shpage .sh-b.grey.term{background:#cdeefe}
+.shpage .sh-b .t{flex:none;border-bottom:.3mm solid #000;display:flex;align-items:center;justify-content:center;font-weight:700;white-space:nowrap;overflow:hidden;line-height:1}
+.shpage .sh-b .v{flex:1;display:flex;flex-direction:row;justify-content:space-around;padding-top:.8mm;min-height:0}
+.shpage .sh-b .v div{font-family:"HG丸ｺﾞｼｯｸM-PRO","HGMaruGothicMPRO","Hiragino Maru Gothic ProN","Kosugi Maru",sans-serif;writing-mode:vertical-rl;text-orientation:upright;line-height:1.05;white-space:nowrap;overflow:hidden}
+.shpage .sh-b .off{position:absolute;right:.6mm;bottom:.6mm;font-size:2.4mm;background:#666;color:#fff;padding:.2mm .6mm;border-radius:.6mm}
+.shpage .sh-b .abs{position:absolute;inset:0;background:linear-gradient(to top right,transparent calc(50% - .35mm),#e00 calc(50% - .35mm),#e00 calc(50% + .35mm),transparent calc(50% + .35mm))}
+.shpage .sh-hol{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.7);color:#e33;font-size:40mm;font-weight:900}
 .pform{display:flex;flex-wrap:wrap;gap:6px}
 .pform input{flex:1 1 140px;min-width:0}
 .plist{max-height:50vh;overflow:auto;border:1px solid #dde3ea;border-radius:8px;margin-bottom:10px}
@@ -438,7 +463,7 @@ body.ro .ro-badge{display:inline-block}
     <label>生徒名</label><select id="fStudent"></select>
     <label>教科</label><input type="text" id="fSubject" placeholder="例：数 / 英 / 数理">
     <label class="tmRow">日付</label><input type="date" id="fDate" class="tmRow">
-    <label class="tmRow">開始時刻</label><input type="time" id="fStart" step="300" class="tmRow">
+    <label class="tmRow">開始時刻</label><input type="time" id="fStart" step="300" min="14:00" max="21:50" class="tmRow">
     <label class="tmRow">授業時間</label><select id="fDur" class="tmRow"></select>
   </div>
   <div class="dlgbtns">
@@ -751,7 +776,10 @@ function dShort(s){ const d=pd(s); return (d.getMonth()+1)+"/"+d.getDate()+"("+W
 function isWork(s){ const w=S.settings.workdays; return !w||!w.length||w.includes(pd(s).getDay()) }
 function isNavDay(s){ return isWork(s)||!!S.extra[s]||S.lessons.some(l=>l.date===s) }
 function nearWork(s,dir,incl){ let d=incl?s:addDays(s,dir); for(let i=0;i<14&&!isNavDay(d);i++) d=addDays(d,dir); return d }
-function dayCfg(d){ return S.days[d] || (S.regularCfg&&S.regularCfg[pd(d).getDay()]) || {from:S.settings.from,to:S.settings.to} }
+// 表示・入力できる時間帯は 14:00〜22:00（午後2時〜10時）まで
+const MIN_H=14, MAX_H=22;
+function clampCfg(c){ const f=Math.max(MIN_H,Math.min(MAX_H-1,+c.from||MIN_H)), t=Math.max(f+1,Math.min(MAX_H,+c.to||MAX_H)); return {from:f,to:t} }
+function dayCfg(d){ return clampCfg(S.days[d] || (S.regularCfg&&S.regularCfg[pd(d).getDay()]) || {from:S.settings.from,to:S.settings.to}) }
 function subjName(s){ return [...(s||"")].map(c=>SUBJ[c]||c).join("・") }
 function esc(s){ return String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])) }
 function isGrey(l){ return !!(l.mark||l.orig||l.off)&&!onRegularSlot(l) }
@@ -860,6 +888,7 @@ function fullRange(d){
     from=Math.min(from,Math.floor(Math.min(...all.map(o=>+o.start))/60)*60);
     to=Math.max(to,Math.ceil(Math.max(...all.map(o=>+o.start+ +o.dur))/60)*60);
   }
+  from=Math.max(from,MIN_H*60); to=Math.min(to,MAX_H*60);
   if(!(to>from)){ from=17*60; to=22*60; }
   return {d,from:from/60,to:to/60};
 }
@@ -1223,8 +1252,9 @@ const $=id=>document.getElementById(id);
 (function initSelects(){
   let o=""; for(let m=10;m<=240;m+=5) o+=`<option value="${m}">${m}分${m%60===0?"（"+m/60+"時間）":m>60&&m%30===0?"（"+Math.floor(m/60)+"時間"+m%60+"分）":""}</option>`;
   $("fDur").innerHTML=o;
-  let h=""; for(let i=8;i<=23;i++) h+=`<option value="${i}">${i}時</option>`;
-  ["fromH","toH","sFrom","sTo"].forEach(id=>$(id).innerHTML=h);
+  const hs=(a,b)=>{ let h=""; for(let i=a;i<=b;i++) h+=`<option value="${i}">${i}時</option>`; return h; };
+  ["fromH","sFrom"].forEach(id=>$(id).innerHTML=hs(MIN_H,MAX_H-1));
+  ["toH","sTo"].forEach(id=>$(id).innerHTML=hs(MIN_H+1,MAX_H));
 })();
 // 指定の日時で空いている列を探す（希望の列が空いていればそのまま、なければ左から空いている列）
 // どの列もふさがっているときは、右に列を1つ増やしてそこに置く
@@ -1255,6 +1285,7 @@ dlg.addEventListener("keydown",e=>{
 $("dCancel").onclick=()=>dlg.close();
 $("dOk").onclick=async()=>{
   const tp={date:$("fDate").value||cur,start:hm($("fStart").value||"19:00"),dur:+$("fDur").value};
+  if(tp.start<MIN_H*60||tp.start+tp.dur>MAX_H*60) return say(`コマは ${MIN_H}:00〜${MAX_H}:00 の間に入れてください。`);
   // 学校・学年は、選んだ生徒の登録から入る（未登録の昔の生徒はそのまま）
   const stu=findStu($("fStudent").value.trim());
   const v={teacher:$("fTeacher").value.trim(),student:$("fStudent").value.trim(),school:stu?stu.school:(editing?editing.school:""),grade:stu?gradeShow(stu,tp.date):(editing?editing.grade:""),subject:$("fSubject").value.trim()};
@@ -1909,18 +1940,49 @@ $("pGo").onclick=async()=>{
     const cvs=[]; for(const d of dates) cvs.push(...await dayCanvas(d));
     await savePDF(cvs,`シフト表_${dates[0].replace(/-/g,"")}${dates.length>1?"-"+dates[dates.length-1].replace(/-/g,""):""}.pdf`); return;
   }
-  const keep=[PPM,LANEW,LANES_SHOWN,VIEW]; let pages="";
-  PPM=2; LANEW=64; PRINTING=true;
-  dates.forEach(d=>withDay(d,()=>{
-    VIEW=fullRange(d); LANES_SHOWN=lanesFor(d);
-    const g=gridHTML(d), head=document.createElement("div"); renderTitle(head,d);
-    const z=Math.min(1,1050/g.W,700/(g.H+110));
-    pages+=`<div class="daypage"><div style="zoom:${z}"><div class="title">${head.innerHTML}</div><div class="grid">${g.html}</div></div></div>`;
-  }));
-  [PPM,LANEW,LANES_SHOWN,VIEW]=keep; PRINTING=false;
+  let pages="";
+  dates.forEach(d=>withDay(d,()=>{ pages+=printDayHTML(d); }));
   PA.innerHTML=pages;
+  // この印刷だけ用紙をA4縦にする
+  const ps=document.createElement("style"); ps.textContent="@page{size:A4 portrait;margin:0}"; document.head.appendChild(ps);
+  const done=()=>{ ps.remove(); window.removeEventListener("afterprint",done); };
+  window.addEventListener("afterprint",done);
   window.print();
+  setTimeout(done,1500);
 };
+// 印刷用の1日分（A4縦・紙のシフト表と同じ形）。時間帯は表示設定に関係なく 14:00〜22:00 に固定（単位はmm）
+function printDayHTML(d){
+  const from=MIN_H*60, to=MAX_H*60, GH=265, ppm=GH/(to-from);
+  const n=lanesFor(d), LW=(210-10-8-14)/n;
+  const dt=pd(d);
+  const day=S.lessons.filter(l=>l.date===d);
+  const cnt=new Set(day.filter(l=>!l.absent&&!l.off&&(l.student||"").trim()).map(l=>l.student.trim())).size;
+  // その日の先生と開始時刻（いちばん早いコマ。欠席・お休みのコマは除く）を、開始の早い順に並べる
+  const tst={};
+  day.forEach(l=>{ const t=(l.teacher||"").trim(); if(!t||l.absent||l.off) return; if(!(t in tst)||l.start<tst[t]) tst[t]=+l.start; });
+  const tch=Object.keys(tst).sort((a,b)=>tst[a]-tst[b]).map(t=>`<span class="tc"><span>${esc(t)}</span><span class="tm">${t12(tst[t])}</span></span>`).join("");
+  let h=`<div class="sh-head"><b>${WD[dt.getDay()]}</b>曜日<b>${dt.getMonth()+1}</b>月<b>${dt.getDate()}</b>日<span class="tch">${tch}</span><span class="cnt">生徒数 <b>${cnt}</b>人</span></div>`;
+  let g="";
+  for(let m=from;m<=to;m+=10){
+    const y=((m-from)*ppm).toFixed(2);
+    g+=`<div class="sh-hl ${m%60===0?"hh":m%30===0?"h":""}" style="top:${y}mm"></div>`;
+    if(m%30===0) g+=`<div class="sh-ax" style="top:${y}mm">${t12(m)}</div>`;
+  }
+  let bl="";
+  [...day,...ghostPseudo(d)].forEach(l=>{
+    const bh=l.dur*ppm, bw=LW-1.2, th=Math.min(6,Math.max(3,bh*0.35));
+    const tf=Math.min(3.8,bw*0.26,th*0.7), room=bh-th-1.6;
+    const info=`${l.school||""}${l.grade||""}${l.subject?" "+l.subject:""}`;
+    const fit=t=>{ const k=[...t].filter(c=>!/\s/.test(c)).length, sp=[...t].filter(c=>/\s/.test(c)).length; return Math.max(1.8,Math.min(4.2,bw*0.4,room/(k*1.05+sp*0.35+0.2))).toFixed(2); };
+    const vt=t=>esc(t).replace(/\s+/g,'<span style="display:inline-block;height:.3em"></span>');
+    bl+=`<div class="sh-b ${isGrey(l)?(inTerm(l)?"grey term":"grey"):""}" style="left:${(l.lane*LW+0.6).toFixed(2)}mm;top:${((l.start-from)*ppm).toFixed(2)}mm;width:${bw.toFixed(2)}mm;height:${bh.toFixed(2)}mm">
+      <div class="t" style="height:${th.toFixed(2)}mm;font-size:${tf.toFixed(2)}mm">${esc(l.teacher)}</div>
+      <div class="v"><div style="font-size:${fit(l.student||"")}mm">${vt(l.student||"")}</div><div style="font-size:${fit(info)}mm">${vt(info)}</div></div>
+      ${l.off?'<span class="off">お休み</span>':""}${l.absent||l.gslash?'<div class="abs"></div>':""}</div>`;
+  });
+  if(S.holidays[d]) bl+=`<div class="sh-hol">お休み</div>`;
+  return `<div class="shpage">${h}<div class="sh-grid" style="height:${GH}mm">${g}<div class="sh-lanes">${bl}</div></div></div>`;
+}
 if(CLOUD){ $("printNotice").innerHTML="📄 選択したお知らせをPDFで保存（A4横・4枚付け）"; $("printBtn").innerHTML="📄 PDFで保存"; $("pGo").textContent="PDFを保存"; }
 
 // ---------- 今すぐバックアップ（Googleドライブ） ----------
@@ -2252,7 +2314,7 @@ $("fileLoad").onchange=e=>{
 // ---------- 設定 ----------
 const sd=$("setDlg");
 $("btnSettings").onclick=async()=>{
-  const s=S.settings; $("sWork").innerHTML=WD.map((w,i)=>`<label style="margin-right:8px"><input type="checkbox" value="${i}" ${s.workdays.includes(i)?"checked":""}> ${w}</label>`).join(""); $("sFrom").value=s.from; $("sTo").value=s.to; $("sLHead").value=s.lineHead; $("sLFoot").value=s.lineFoot; $("sTermDays").value=s.termDays; $("sTermAfter").value=s.termAfter; showStoreInfo(); sd.showModal();
+  const s=S.settings; $("sWork").innerHTML=WD.map((w,i)=>`<label style="margin-right:8px"><input type="checkbox" value="${i}" ${s.workdays.includes(i)?"checked":""}> ${w}</label>`).join(""); { const sc=clampCfg(s); $("sFrom").value=sc.from; $("sTo").value=sc.to; } $("sLHead").value=s.lineHead; $("sLFoot").value=s.lineFoot; $("sTermDays").value=s.termDays; $("sTermAfter").value=s.termAfter; showStoreInfo(); sd.showModal();
 };
 function showStoreInfo(){
   if(!IS_APP) return;
