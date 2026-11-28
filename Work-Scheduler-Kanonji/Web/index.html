@@ -145,7 +145,7 @@ dialog h3{margin:0 0 12px}
 .shpage .sh-b .t{flex:none;display:flex;align-items:center;justify-content:center;font-weight:900;white-space:nowrap;overflow:hidden;line-height:1}
 .shpage .sh-b .v{flex:1;display:flex;flex-direction:row;justify-content:space-around;padding-top:.8mm;min-height:0}
 .shpage .sh-b .v div{font-family:"HG丸ｺﾞｼｯｸM-PRO","HGMaruGothicMPRO","Hiragino Maru Gothic ProN","Kosugi Maru",sans-serif;writing-mode:vertical-rl;text-orientation:upright;line-height:1.05;white-space:nowrap;overflow:hidden}
-.shpage .sh-b .v .nm{align-self:flex-end;max-height:100%;padding-bottom:.8mm;box-sizing:border-box} /* 生徒名は紙のシフト表と同じくコマの下に寄せる */
+.shpage .sh-b .v>div{align-self:flex-end;max-height:100%;padding-bottom:.8mm;box-sizing:border-box} /* 生徒名・学校学年は紙のシフト表と同じくコマの下に寄せる */
 .shpage .sh-b .off{position:absolute;right:.6mm;bottom:.6mm;font-size:2.4mm;background:#666;color:#fff;padding:.2mm .6mm;border-radius:.6mm}
 .shpage .sh-b .abs{position:absolute;inset:0;background:linear-gradient(to top right,transparent calc(50% - .35mm),#e00 calc(50% - .35mm),#e00 calc(50% + .35mm),transparent calc(50% + .35mm))}
 .shpage .sh-hol{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.7);color:#e33;font-size:40mm;font-weight:900}
@@ -1980,7 +1980,7 @@ function printDayHTML(d){
     const vt=t=>esc(t).replace(/\s+/g,'<span style="display:inline-block;height:.3em"></span>');
     bl+=`<div class="sh-b ${isGrey(l)?(inTerm(l)?"grey term":"grey"):""}" style="left:${(l.lane*LW+0.6).toFixed(2)}mm;top:${((l.start-from)*ppm).toFixed(2)}mm;width:${bw.toFixed(2)}mm;height:${bh.toFixed(2)}mm">
       <div class="t" style="height:${th.toFixed(2)}mm;font-size:${tf.toFixed(2)}mm">${esc(l.teacher)}</div>
-      <div class="v"><div class="nm" style="font-size:${fit(l.student||"")}mm">${vt(l.student||"")}</div><div style="font-size:${fit(info)}mm">${vt(info)}</div></div>
+      <div class="v"><div style="font-size:${fit(l.student||"")}mm">${vt(l.student||"")}</div><div style="font-size:${fit(info)}mm">${vt(info)}</div></div>
       ${l.off?'<span class="off">お休み</span>':""}${l.absent||l.gslash?'<div class="abs"></div>':""}</div>`;
   });
   if(S.holidays[d]) bl+=`<div class="sh-hol">お休み</div>`;
