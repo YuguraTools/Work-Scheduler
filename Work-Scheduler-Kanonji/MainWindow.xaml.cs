@@ -15,7 +15,7 @@ namespace Work_Scheduler_Kanonji
     /// </summary>
     public partial class MainWindow : Window
     {
-        private const string AppHost = "kanonji-shift.example";
+        private const string AppHost = Campus.WebHost;
         private const string AppUrl = "https://" + AppHost + "/index.html";
 
         // テキスト入力欄で使う編集系メニューだけを残す
@@ -27,6 +27,7 @@ namespace Work_Scheduler_Kanonji
         public MainWindow()
         {
             InitializeComponent();
+            Title = Campus.WindowTitle;
             Loaded += async (s, e) => await InitWebViewAsync();
             Closing += (s, e) => DataStore.FlushAndWait();
             DataStore.StatusChanged += ShowStatus;

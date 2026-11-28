@@ -20,7 +20,7 @@ namespace Work_Scheduler_Kanonji
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
 
             // 同じデータを2つの画面で同時に書き換えないよう、二重起動を防ぐ
-            singleInstance = new Mutex(true, "Work-Scheduler-Kanonji_SingleInstance", out ownsMutex);
+            singleInstance = new Mutex(true, Campus.AppName + "_SingleInstance", out ownsMutex);
             if (!ownsMutex)
             {
                 MessageBox.Show("個別シフト表はすでに起動しています。", Caption,

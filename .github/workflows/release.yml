@@ -1,6 +1,7 @@
 name: Build and Release
 
 # main にマージ（push）されたらビルドして GitHub Releases に公開する
+# 観音寺用・高瀬用の 2 つをビルドし、それぞれの zip（Windows アプリ）と HTML（ブラウザ版）を添付する
 on:
   push:
     branches: [main]
@@ -18,8 +19,6 @@ jobs:
     runs-on: windows-latest
     env:
       PROJECT: Work-Scheduler-Kanonji/Work-Scheduler-Kanonji.csproj
-      OUTPUT_DIR: Work-Scheduler-Kanonji/bin/Release
-      APP_NAME: Work-Scheduler-Kanonji
 
     steps:
       - name: Checkout
@@ -43,24 +42,48 @@ jobs:
       - name: Setup MSBuild
         uses: microsoft/setup-msbuild@v2
 
-      - name: Build (Release)
-        run: msbuild ${{ env.PROJECT }} /restore /p:Configuration=Release /p:Platform=AnyCPU /m /v:minimal
+      - name: Build (Release, 観音寺)
+        run: msbuild ${{ env.PROJECT }} /restore /p:Configuration=Release /p:Platform=AnyCPU /p:Campus=Kanonji /m /v:minimal
+
+      - name: Build (Release, 高瀬)
+        run: msbuild ${{ env.PROJECT }} /restore /p:Configuration=Release /p:Platform=AnyCPU /p:Campus=Takase /m /v:minimal
 
       - name: Package
         shell: pwsh
         run: |
-          $stage = "package/${{ env.APP_NAME }}"
-          New-Item -ItemType Directory -Force $stage | Out-Null
-          Copy-Item "${{ env.OUTPUT_DIR }}/*" $stage -Recurse -Exclude *.pdb
-          Compress-Archive -Path $stage -DestinationPath "${{ env.APP_NAME }}-${{ steps.version.outputs.tag }}.zip"
+          $tag = "${{ steps.version.outputs.tag }}"
+          # Name: 教室名 / Out: exe の出力先 / Html: その教室の HTML（Takase はビルド時に生成）
+          $campuses = @(
+            @{ Id = "Kanonji"; Name = "観音寺"; Out = "Work-Scheduler-Kanonji/bin/Release";        Html = "Work-Scheduler-Kanonji/Web/index.html" },
+            @{ Id = "Takase";  Name = "高瀬";   Out = "Work-Scheduler-Kanonji/bin/Takase/Release"; Html = "Work-Scheduler-Kanonji/obj/Takase/Release/Web/index.html" }
+          )
+          New-Item -ItemType Directory -Force dist | Out-Null
+          $assets = @()
+          foreach ($c in $campuses) {
+            $app = "Work-Scheduler-$($c.Id)"
+            $stage = "package/$app"
+            New-Item -ItemType Directory -Force $stage | Out-Null
+            Copy-Item "$($c.Out)/*" $stage -Recurse -Exclude *.pdb
+            $zip = "dist/$app-$tag.zip"
+            Compress-Archive -Path $stage -DestinationPath $zip
+
+            # HTML はファイル名を英数字にし（日本語名は GitHub で崩れるため）、表示名を日本語にする
+            $html = "dist/$app-$tag.html"
+            Copy-Item $c.Html $html
+            $assets += $zip
+            $assets += "$html#個別シフト表_EachOne$($c.Name)-$tag.html"
+          }
+          # 次のステップに渡す（1 行 1 ファイル）
+          $assets | Set-Content -Encoding utf8 dist/assets.txt
+          Get-ChildItem dist
 
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: pwsh
         run: |
-          gh release create "${{ steps.version.outputs.tag }}" `
-            "${{ env.APP_NAME }}-${{ steps.version.outputs.tag }}.zip" `
+          $assets = Get-Content -Encoding utf8 dist/assets.txt
+          gh release create "${{ steps.version.outputs.tag }}" @assets `
             --target "${{ github.sha }}" `
             --title "${{ steps.version.outputs.tag }}" `
             --generate-notes

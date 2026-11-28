@@ -13,12 +13,13 @@ namespace Work_Scheduler_Kanonji
     /// <summary>
     /// シフトデータの保存先を管理する。
     /// ・メイン：実行ファイルと同じ場所の「シフトデータ」フォルダ（USB 想定）
-    /// ・バックアップ：%LOCALAPPDATA%\Work-Scheduler-Kanonji\Backup（このパソコン）
-    /// ・履歴：%LOCALAPPDATA%\Work-Scheduler-Kanonji\History（上書き前のデータや毎日のスナップショット）
+    /// ・バックアップ：%LOCALAPPDATA%\Work-Scheduler-（教室）\Backup（このパソコン）
+    /// ・履歴：%LOCALAPPDATA%\Work-Scheduler-（教室）\History（上書き前のデータや毎日のスナップショット）
+    /// （教室）は Kanonji / Takase。教室ごとに分けるので、同じパソコンで両方使っても混ざらない。
     /// </summary>
     internal static class DataStore
     {
-        public const string AppFolderName = "Work-Scheduler-Kanonji";
+        public const string AppFolderName = Campus.AppName;
         public const string DataFolderName = "シフトデータ";
 
         private const string DataFile = "data.json";

@@ -4,10 +4,15 @@
   <PropertyGroup>
     <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
     <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <!--
+      教室（Kanonji = 観音寺 / Takase = 高瀬）。既定は観音寺。
+      高瀬教室用は  msbuild /p:Campus=Takase  でビルドする（出力先は bin\Takase\$(Configuration)\）。
+    -->
+    <Campus Condition=" '$(Campus)' == '' ">Kanonji</Campus>
     <ProjectGuid>{0C6C37C0-610A-4B8B-AB8D-7F6FE59A7DF9}</ProjectGuid>
     <OutputType>WinExe</OutputType>
     <RootNamespace>Work_Scheduler_Kanonji</RootNamespace>
-    <AssemblyName>Work-Scheduler-Kanonji</AssemblyName>
+    <AssemblyName>Work-Scheduler-$(Campus)</AssemblyName>
     <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
     <FileAlignment>512</FileAlignment>
     <ProjectTypeGuids>{60dc8134-eba5-43b8-bcc9-bb4bc16c2548};{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}</ProjectTypeGuids>
@@ -33,6 +38,19 @@
     <DefineConstants>TRACE</DefineConstants>
     <ErrorReport>prompt</ErrorReport>
     <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <!-- 高瀬教室用：観音寺用と出力先・中間ファイルを分け、HTML はビルド時に高瀬用へ書き換えたものを埋め込む -->
+  <PropertyGroup Condition=" '$(Campus)' == 'Takase' ">
+    <DefineConstants>$(DefineConstants);CAMPUS_TAKASE</DefineConstants>
+    <OutputPath>bin\Takase\$(Configuration)\</OutputPath>
+    <IntermediateOutputPath>obj\Takase\$(Configuration)\</IntermediateOutputPath>
+    <CampusName>高瀬</CampusName>
+    <CampusNoticeImage>Web\notice-takase.png</CampusNoticeImage>
+  </PropertyGroup>
+  <PropertyGroup>
+    <!-- 埋め込む HTML。観音寺用は Web\index.html をそのまま、ほかの教室はビルド時に生成したもの -->
+    <CampusHtml Condition=" '$(Campus)' == 'Kanonji' ">Web\index.html</CampusHtml>
+    <CampusHtml Condition=" '$(Campus)' != 'Kanonji' ">$(IntermediateOutputPath)Web\index.html</CampusHtml>
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="System" />
@@ -68,14 +86,16 @@
       <DependentUpon>MainWindow.xaml</DependentUpon>
       <SubType>Code</SubType>
     </Compile>
+    <Compile Include="Campus.cs" />
     <Compile Include="DataStore.cs" />
     <Compile Include="StorageBridge.cs" />
   </ItemGroup>
   <ItemGroup>
     <!-- 元の HTML 画面（exe に埋め込み） -->
-    <EmbeddedResource Include="Web\index.html">
+    <EmbeddedResource Include="$(CampusHtml)">
       <LogicalName>index.html</LogicalName>
     </EmbeddedResource>
+    <None Include="Web\notice-takase.png" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2">
@@ -191,6 +211,63 @@
     <PngToIco Source="$(AppIconSource)" Destination="$(ApplicationIcon)" />
     <ItemGroup>
       <FileWrites Include="$(ApplicationIcon)" />
+    </ItemGroup>
+  </Target>
+
+  <!--
+    教室ごとの HTML: Web\index.html（観音寺用）をもとに、ほかの教室用の HTML を生成する。
+    ・「観音寺」→ 教室名（画面タイトルなど）
+    ・ブラウザ保存用のキー eachone-kanonji-v1 → eachone-（教室）-v1（同じブラウザで開いてもデータが混ざらない）
+    ・お知らせ用紙の画像（DEFAULT_TPL）→ その教室の画像（教室名・電話番号入り）
+    置き換える場所が見つからないときはビルドエラーにする（index.html の書き換えで気づかずに壊れないように）。
+  -->
+  <UsingTask TaskName="MakeCampusHtml" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Source ParameterType="System.String" Required="true" />
+      <Destination ParameterType="System.String" Required="true" />
+      <CampusId ParameterType="System.String" Required="true" />
+      <CampusName ParameterType="System.String" Required="true" />
+      <NoticeImage ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.Text" />
+      <Using Namespace="System.Text.RegularExpressions" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        var utf8 = new UTF8Encoding(false);
+        string html = File.ReadAllText(Source, utf8);
+
+        Func<string, Regex, string, string> replaceOnce = (text, re, value) =>
+        {
+          int n = re.Matches(text).Count;
+          if (n != 1) throw new Exception(Source + " の置き換え箇所が " + n + " 件です（1件のはず）: " + re);
+          return re.Replace(text, value.Replace("$", "$$"));
+        };
+
+        string png = Convert.ToBase64String(File.ReadAllBytes(NoticeImage));
+        html = replaceOnce(html, new Regex("const DEFAULT_TPL = \"data:image/png;base64,[A-Za-z0-9+/=]*\""),
+                           "const DEFAULT_TPL = \"data:image/png;base64," + png + "\"");
+        html = replaceOnce(html, new Regex("\"eachone-kanonji-v1\""),
+                           "\"eachone-" + CampusId.ToLowerInvariant() + "-v1\"");
+        if (!html.Contains("観音寺")) throw new Exception(Source + " に「観音寺」が見つかりません");
+        html = html.Replace("観音寺", CampusName);
+
+        Directory.CreateDirectory(Path.GetDirectoryName(Destination));
+        File.WriteAllText(Destination, html, utf8);
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
+  <Target Name="CheckCampus" BeforeTargets="PrepareForBuild">
+    <Error Condition=" '$(Campus)' != 'Kanonji' and '$(Campus)' != 'Takase' " Text="Campus は Kanonji か Takase を指定してください（指定値: $(Campus)）" />
+  </Target>
+
+  <Target Name="GenerateCampusHtml" Condition=" '$(Campus)' != 'Kanonji' " BeforeTargets="PrepareForBuild" DependsOnTargets="CheckCampus"
+          Inputs="Web\index.html;$(CampusNoticeImage);$(MSBuildProjectFullPath)" Outputs="$(CampusHtml)">
+    <MakeCampusHtml Source="$(MSBuildProjectDirectory)\Web\index.html" Destination="$(MSBuildProjectDirectory)\$(CampusHtml)"
+                    CampusId="$(Campus)" CampusName="$(CampusName)" NoticeImage="$(MSBuildProjectDirectory)\$(CampusNoticeImage)" />
+    <ItemGroup>
+      <FileWrites Include="$(CampusHtml)" />
     </ItemGroup>
   </Target>
 </Project>
