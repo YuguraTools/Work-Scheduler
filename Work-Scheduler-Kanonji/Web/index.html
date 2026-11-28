@@ -1886,7 +1886,9 @@ function pRender(){
   cal.innerHTML=h;
 }
 function openPrint(){
-  pFrom=pTo=cur; pYM=cur.slice(0,7); pMode="m"; pRender(); pDlg.showModal();
+  // 開いたときは今月（1日〜月末）を選んだ状態にする
+  const ym=ymd(new Date()).slice(0,7);
+  pFrom=ym+"-01"; pTo=pEnd(ym); pYM=ym; pMode="m"; pRender(); pDlg.showModal();
 }
 $("printBtn").onclick=openPrint;
 $("pCancel").onclick=()=>pDlg.close();
