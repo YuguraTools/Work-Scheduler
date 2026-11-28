@@ -123,11 +123,12 @@ dialog h3{margin:0 0 12px}
 #printArea .daypage{width:297mm;height:210mm;padding:8mm;overflow:hidden;break-after:page;page-break-after:always}
 #printArea .daypage:last-child{break-after:auto;page-break-after:auto}
 /* シフト表の印刷（A4縦・14:00〜22:00 固定。紙のシフト表と同じ形） */
-#printArea .shpage{width:210mm;height:297mm;padding:9mm 10mm 0 8mm;box-sizing:border-box;overflow:hidden;break-after:page;page-break-after:always;font-family:"BIZ UDPGothic","Yu Gothic","Meiryo",sans-serif;color:#000;background:#fff}
+#printArea .shpage{width:210mm;height:297mm;padding:18mm 10mm 0 8mm;box-sizing:border-box;overflow:hidden;break-after:page;page-break-after:always;font-family:"BIZ UDPGothic","Yu Gothic","Meiryo",sans-serif;color:#000;background:#fff}
 #printArea .shpage:last-child{break-after:auto;page-break-after:auto}
-.shpage .sh-head{display:flex;align-items:baseline;height:15mm;font-size:4mm;white-space:nowrap}
-.shpage .sh-head b{font-size:5.6mm;margin:0 1.2mm 0 2.5mm}
+.shpage .sh-head{display:flex;align-items:baseline;height:15mm;font-size:5.6mm;white-space:nowrap}
+.shpage .sh-head b{font-size:1em;margin:0 1.2mm 0 2.5mm}
 .shpage .sh-head b:first-child{margin-left:0}
+.shpage .sh-head>b:first-child{font-weight:400;margin-right:0}
 .shpage .sh-head .cnt{margin-left:auto}
 .shpage .sh-head .tch{display:flex;gap:4mm;margin-left:12mm;align-self:flex-start;padding-top:1mm;overflow:hidden}
 .shpage .sh-head .tc{display:flex;flex-direction:column;align-items:center;font-size:3.6mm;line-height:1.25}
@@ -141,7 +142,7 @@ dialog h3{margin:0 0 12px}
 .shpage .sh-b{position:absolute;background:#fff;border:.35mm solid #000;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden}
 .shpage .sh-b.grey{background:#ffe4ba}
 .shpage .sh-b.grey.term{background:#cdeefe}
-.shpage .sh-b .t{flex:none;border-bottom:.3mm solid #000;display:flex;align-items:center;justify-content:center;font-weight:700;white-space:nowrap;overflow:hidden;line-height:1}
+.shpage .sh-b .t{flex:none;display:flex;align-items:center;justify-content:center;font-weight:900;white-space:nowrap;overflow:hidden;line-height:1}
 .shpage .sh-b .v{flex:1;display:flex;flex-direction:row;justify-content:space-around;padding-top:.8mm;min-height:0}
 .shpage .sh-b .v div{font-family:"HG丸ｺﾞｼｯｸM-PRO","HGMaruGothicMPRO","Hiragino Maru Gothic ProN","Kosugi Maru",sans-serif;writing-mode:vertical-rl;text-orientation:upright;line-height:1.05;white-space:nowrap;overflow:hidden}
 .shpage .sh-b .off{position:absolute;right:.6mm;bottom:.6mm;font-size:2.4mm;background:#666;color:#fff;padding:.2mm .6mm;border-radius:.6mm}
@@ -1952,7 +1953,7 @@ $("pGo").onclick=async()=>{
 };
 // 印刷用の1日分（A4縦・紙のシフト表と同じ形）。時間帯は表示設定に関係なく 14:00〜22:00 に固定（単位はmm）
 function printDayHTML(d){
-  const from=MIN_H*60, to=MAX_H*60, GH=265, ppm=GH/(to-from);
+  const from=MIN_H*60, to=MAX_H*60, GH=256, ppm=GH/(to-from);
   const n=lanesFor(d), LW=(210-10-8-14)/n;
   const dt=pd(d);
   const day=S.lessons.filter(l=>l.date===d);
@@ -1970,8 +1971,9 @@ function printDayHTML(d){
   }
   let bl="";
   [...day,...ghostPseudo(d)].forEach(l=>{
-    const bh=l.dur*ppm, bw=LW-1.2, th=Math.min(6,Math.max(3,bh*0.35));
-    const tf=Math.min(3.8,bw*0.26,th*0.7), room=bh-th-1.6;
+    const bh=l.dur*ppm, bw=LW-1.2, th=Math.min(7,Math.max(3,bh*0.35));
+    // 先生の名前は画面のシフト表と同じく、生徒名より少し大きい太字（区切り線は引かない）
+    const tf=Math.min(5,bw*0.3,th*0.75), room=bh-th-1.6;
     const info=`${l.school||""}${l.grade||""}${l.subject?" "+l.subject:""}`;
     const fit=t=>{ const k=[...t].filter(c=>!/\s/.test(c)).length, sp=[...t].filter(c=>/\s/.test(c)).length; return Math.max(1.8,Math.min(4.2,bw*0.4,room/(k*1.05+sp*0.35+0.2))).toFixed(2); };
     const vt=t=>esc(t).replace(/\s+/g,'<span style="display:inline-block;height:.3em"></span>');
