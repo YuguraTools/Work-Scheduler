@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>個別シフト表（EachOne 観音寺）</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kosugi+Maru&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@500&display=swap">
 <style>
 :root{color-scheme:light;--blue:#0a9be0;--line:#7cc8ee;--grey:#e9e9e9;--ppm:2px}
 *{box-sizing:border-box}
@@ -59,7 +59,7 @@ section{padding:14px}
 .blk.dragging{opacity:.85;cursor:grabbing;z-index:10;box-shadow:0 4px 12px rgba(0,0,0,.3)}
 .blk .t{font-weight:900;font-size:18px;text-align:center;padding-top:3px;flex:none}
 .blk .v{display:flex;flex-direction:row;justify-content:space-around;flex:1;min-height:0;padding:2px 2px 0}
-.blk .v div{font-family:"HG丸ｺﾞｼｯｸM-PRO","HGMaruGothicMPRO","Hiragino Maru Gothic ProN","ヒラギノ丸ゴ ProN","Kosugi Maru",sans-serif;writing-mode:vertical-rl;text-orientation:upright;font-size:15px;line-height:1;white-space:nowrap;overflow:hidden}
+.blk .v div{font-family:"BIZ UDPMincho Medium","BIZ UDP明朝 Medium","Yu Mincho","游明朝","YuMincho","Hiragino Mincho ProN","MS PMincho","Noto Serif JP",serif;writing-mode:vertical-rl;text-orientation:upright;font-size:15px;line-height:1;white-space:nowrap;overflow:hidden}
 .blk .v>div{align-self:flex-end;max-height:100%;padding-bottom:3px;box-sizing:border-box} /* 生徒名・学校学年は印刷と同じくコマの下に寄せる */
 .blk .off{position:absolute;right:3px;bottom:3px;font-size:12px;background:#666;color:#fff;padding:1px 4px;border-radius:3px}
 .blk .abs{position:absolute;inset:0;pointer-events:none;background:linear-gradient(to top right,transparent calc(50% - 2px),#e00 calc(50% - 2px),#e00 calc(50% + 2px),transparent calc(50% + 2px))}
@@ -85,7 +85,7 @@ section{padding:14px}
 #dupWarn{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:55;width:max-content;max-width:calc(100vw - 32px);background:#fde8e7;border:1.5px solid #e5251b;color:#b3120a;border-radius:8px;padding:8px 14px;font-size:14px;font-weight:700;box-shadow:0 4px 16px rgba(0,0,0,.25);pointer-events:none}
 @media print{#dupWarn{display:none!important}}
 #clipInfo{background:#fff3cd;border:1px solid #f0d58a;border-radius:6px;padding:4px 10px;font-size:13px}
-.ghost b{font-family:"HG丸ｺﾞｼｯｸM-PRO","Kosugi Maru",sans-serif}
+.ghost b{font-family:"BIZ UDPMincho Medium","BIZ UDP明朝 Medium","Yu Mincho","游明朝","YuMincho","Hiragino Mincho ProN","MS PMincho","Noto Serif JP",serif}
 .ghost{z-index:0;position:absolute;border:2px dashed #999;background:repeating-linear-gradient(45deg,#f3f3f3 0 6px,#e4e4e4 6px 12px);font-size:12px;color:#444;padding:4px;overflow:hidden;cursor:pointer}
 .ghost b{display:block;font-size:13px}
 .ghost .abs{position:absolute;inset:0;pointer-events:none;background:linear-gradient(to top right,transparent calc(50% - 2px),#e00 calc(50% - 2px),#e00 calc(50% + 2px),transparent calc(50% + 2px))}
@@ -145,7 +145,7 @@ dialog h3{margin:0 0 12px}
 .shpage .sh-b.grey.term{background:#cdeefe}
 .shpage .sh-b .t{flex:none;display:flex;align-items:center;justify-content:center;font-weight:900;white-space:nowrap;overflow:hidden;line-height:1}
 .shpage .sh-b .v{flex:1;display:flex;flex-direction:row;justify-content:space-around;padding-top:.8mm;min-height:0}
-.shpage .sh-b .v div{font-family:"HG丸ｺﾞｼｯｸM-PRO","HGMaruGothicMPRO","Hiragino Maru Gothic ProN","Kosugi Maru",sans-serif;writing-mode:vertical-rl;text-orientation:upright;line-height:1.05;white-space:nowrap;overflow:hidden}
+.shpage .sh-b .v div{font-family:"BIZ UDPMincho Medium","BIZ UDP明朝 Medium","Yu Mincho","游明朝","YuMincho","Hiragino Mincho ProN","MS PMincho","Noto Serif JP",serif;writing-mode:vertical-rl;text-orientation:upright;line-height:1.05;white-space:nowrap;overflow:hidden}
 .shpage .sh-b .v>div{align-self:flex-end;max-height:100%;padding-bottom:.8mm;box-sizing:border-box} /* 生徒名・学校学年は紙のシフト表と同じくコマの下に寄せる */
 .shpage .sh-b .off{position:absolute;right:.6mm;bottom:.6mm;font-size:2.4mm;background:#666;color:#fff;padding:.2mm .6mm;border-radius:.6mm}
 .shpage .sh-b .abs{position:absolute;inset:0;background:linear-gradient(to top right,transparent calc(50% - .35mm),#e00 calc(50% - .35mm),#e00 calc(50% + .35mm),transparent calc(50% + .35mm))}
@@ -803,13 +803,16 @@ function renderTitle(el,d){
   const dt=pd(d), w=dt.getDay();
   el.innerHTML = `<span class="wd ${w===6?"sat":w===0?"sun":""}">${WD[w]}</span><span class="small">曜日</span><span class="big">${dt.getMonth()+1}</span><span class="small">月</span><span class="mid">${dt.getDate()}</span><span class="small">日</span>`;
 }
+// シフト表のコマに出す「学校・学年・科目」。学年の「年」とスペースは付けない（例：観音寺中2数学）
+// 学年のデータは「2年」のまま（学年の繰り上げで使う）なので、表示のときだけ外す
+function lessonInfo(l){ return `${l.school||""}${String(l.grade||"").replace(/年$/,"")}${l.subject||""}`; }
 // コマの高さに合わせて文字の大きさを自動で調整（短いコマでも文字が切れないように）
 let TFS=18, VFS=15;
 function blkInner(l){
   const h=l.dur*PPM-4;
   const tf=Math.max(9,Math.min(TFS,h*0.2));
   const room=h-tf*1.3-4;
-  const info=`${l.school||""}${l.grade||""}${l.subject?" "+l.subject:""}`;
+  const info=lessonInfo(l);
   const fit=t=>{ const n=[...t].filter(c=>!/\s/.test(c)).length, sp=[...t].filter(c=>/\s/.test(c)).length; return Math.max(7,Math.min(VFS,room/(n*1.1+sp*0.35+0.3))).toFixed(1); };
   return `<div class="t" style="--tf:${tf.toFixed(1)}px">${esc(l.teacher)}</div>
       <div class="v"><div style="--fs:${fit(l.student||"")}px">${esc(l.student).replace(/\s+/g,"<span style=\"display:inline-block;height:.3em\"></span>")}</div><div style="--fs:${fit(info)}px">${esc(info).replace(/\s+/g,"<span style=\"display:inline-block;height:.3em\"></span>")}</div></div>`;
@@ -1731,7 +1734,7 @@ function loadScript(src){ return new Promise((res,rej)=>{ const sc=document.crea
 function loadImg(src){ return new Promise(res=>{ const im=new Image(); im.onload=()=>res(im); im.onerror=()=>res(null); im.src=src; }); }
 const PX=2339, PY=1654; // A4横 約200dpi
 const NFONT='"BIZ UDPGothic","Yu Gothic","Meiryo","Hiragino Sans","Noto Sans JP",sans-serif';
-const MFONT='"HG丸ｺﾞｼｯｸM-PRO","Hiragino Maru Gothic ProN","Kosugi Maru",sans-serif';
+const MFONT='"BIZ UDPMincho Medium","BIZ UDP明朝 Medium","Yu Mincho","游明朝","YuMincho","Hiragino Mincho ProN","MS PMincho","Noto Serif JP",serif'; // 生徒名・学校学年などは明朝体
 function drawSlip(c,l,im,ox,oy,W,H){
   if(im) c.drawImage(im,ox,oy,W,H);
   const lines=linesOf(l);
@@ -1780,7 +1783,7 @@ function vText(c,txt,x,y,fs,maxY){
   }
 }
 async function dayCanvas(d){
-  try{ await document.fonts.load('20px "Kosugi Maru"'); }catch(e){}
+  try{ await document.fonts.load('20px "Noto Serif JP"'); }catch(e){}
   const cv=document.createElement("canvas"); cv.width=PX; cv.height=PY; const c=cv.getContext("2d");
   c.fillStyle="#fff"; c.fillRect(0,0,PX,PY);
   const dt=pd(d), w=dt.getDay(), m=90;
@@ -1804,7 +1807,7 @@ async function dayCanvas(d){
     c.strokeStyle="#111"; c.lineWidth=5; c.strokeRect(bx,by,bw,bh);
     c.fillStyle="#111"; c.font=`900 ${tf}px ${NFONT}`; c.textAlign="center"; c.fillText(l.teacher||"",bx+bw/2,by+tf*1.15); c.textAlign="left";
     c.font=`${vf}px ${MFONT}`; c.textAlign="center";
-    const room=bh-tf*1.45-10, info=`${l.school||""}${l.grade||""}${l.subject?" "+l.subject:""}`;
+    const room=bh-tf*1.45-10, info=lessonInfo(l);
     const fitF=t=>{ const n=[...t].filter(ch=>!/\s/.test(ch)).length, sp=[...t].filter(ch=>/\s/.test(ch)).length; return Math.min(vf,room/(n*1.02+sp*0.35+0.1)); };
     let f1=fitF(l.student||""); c.font=`${f1}px ${MFONT}`; vText(c,l.student||"",bx+bw*0.3,by+tf*1.45,f1,by+bh-2);
     let f2=fitF(info); c.font=`${f2}px ${MFONT}`; vText(c,info,bx+bw*0.72,by+tf*1.45,f2,by+bh-2);
@@ -2016,7 +2019,7 @@ function printDayHTML(d){
     const bh=l.dur*ppm, bw=LW-1.2, th=Math.min(7,Math.max(3,bh*0.35));
     // 先生の名前は画面のシフト表と同じく、生徒名より少し大きい太字（区切り線は引かない）
     const tf=Math.min(5,bw*0.3,th*0.75), room=bh-th-1.6;
-    const info=`${l.school||""}${l.grade||""}${l.subject?" "+l.subject:""}`;
+    const info=lessonInfo(l);
     const fit=t=>{ const k=[...t].filter(c=>!/\s/.test(c)).length, sp=[...t].filter(c=>/\s/.test(c)).length; return Math.max(1.8,Math.min(4.2,bw*0.4,room/(k*1.05+sp*0.35+0.2))).toFixed(2); };
     const vt=t=>esc(t).replace(/\s+/g,'<span style="display:inline-block;height:.3em"></span>');
     bl+=`<div class="sh-b ${isGrey(l)?(inTerm(l)?"grey term":"grey"):""}" style="left:${(l.lane*LW+0.6).toFixed(2)}mm;top:${((l.start-from)*ppm).toFixed(2)}mm;width:${bw.toFixed(2)}mm;height:${bh.toFixed(2)}mm">
