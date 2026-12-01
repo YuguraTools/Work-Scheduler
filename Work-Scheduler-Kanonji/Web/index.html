@@ -435,7 +435,7 @@ body.ro .ro-badge{display:inline-block}
   <div id="pLegend" class="cal-legend"><div class="lgi"><span class="sw" style="background:#ffe4ba"></span>変更あり</div><div class="lgi"><i></i>未印刷</div><div class="lgi"><span class="hol2">休</span>お休み</div></div>
   <div style="margin:8px 0"><button id="pBack">◀ 月の一覧に戻る</button></div>
   <label class="note" style="display:block;margin-bottom:6px"><input type="checkbox" id="pWorkOnly" checked> 複数日のときは授業日だけ印刷する</label>
-  <div class="dlgbtns"><div><button id="pCur">📅 表示中の日付を選択</button></div><div><button id="pCancel">キャンセル</button><button id="pGo" class="primary">印刷する</button></div></div>
+  <div class="dlgbtns"><div><button id="pCur">📅 表示中の日付を選択</button></div><div><button id="pCancel">キャンセル</button><button id="pPdf" title="印刷と同じシフト表をPDFファイルで保存">📄 PDFで保存</button><button id="pGo" class="primary">印刷する</button></div></div>
 </dialog>
 
 <dialog id="termDlg" style="width:min(560px,96vw)">
@@ -1935,25 +1935,63 @@ function withDay(d,fn){
   S.lessons.push(...tmp);
   try{ return fn(); } finally{ if(tmp.length) S.lessons=S.lessons.filter(l=>!tmp.includes(l)); }
 }
-$("pGo").onclick=async()=>{
+// 印刷する日付を確かめて、ダイアログを閉じる（だめなときは null）
+async function pCheckDates(){
   const dates=pDates();
-  if(!dates.length) return say("印刷する日がありません。");
-  if(dates.length>62) return say("一度に印刷できるのは62日までです。");
-  pDlg.close();
-  if(CLOUD){
-    const cvs=[]; for(const d of dates) cvs.push(...await dayCanvas(d));
-    await savePDF(cvs,`シフト表_${dates[0].replace(/-/g,"")}${dates.length>1?"-"+dates[dates.length-1].replace(/-/g,""):""}.pdf`); return;
-  }
+  if(!dates.length){ await say("印刷する日がありません。"); return null; }
+  if(dates.length>62){ await say("一度に印刷できるのは62日までです。"); return null; }
+  pDlg.close(); return dates;
+}
+// 印刷用のページを用意する（A4縦）。戻り値は後片付けの関数
+function pPrepare(dates){
   let pages="";
   dates.forEach(d=>withDay(d,()=>{ pages+=printDayHTML(d); }));
   PA.innerHTML=pages;
   // この印刷だけ用紙をA4縦にする
   const ps=document.createElement("style"); ps.textContent="@page{size:A4 portrait;margin:0}"; document.head.appendChild(ps);
-  const done=()=>{ ps.remove(); window.removeEventListener("afterprint",done); };
+  return ()=>ps.remove();
+}
+function pPrint(dates){
+  const undo=pPrepare(dates);
+  const done=()=>{ undo(); window.removeEventListener("afterprint",done); };
   window.addEventListener("afterprint",done);
   window.print();
   setTimeout(done,1500);
+}
+$("pGo").onclick=async()=>{
+  const dates=await pCheckDates(); if(!dates) return;
+  if(CLOUD){
+    const cvs=[]; for(const d of dates) cvs.push(...await dayCanvas(d));
+    await savePDF(cvs,pFileName(dates,"pdf")); return;
+  }
+  pPrint(dates);
 };
+// PDFで保存：アプリでは印刷と同じページをそのまま PDF にする（保存先はアプリが聞く）。
+// ブラウザ版では印刷の画面を開き、送信先を「PDFに保存」にしてもらう
+$("pPdf").onclick=async()=>{
+  const dates=await pCheckDates(); if(!dates) return;
+  if(!IS_APP){
+    await say("印刷の画面が開きます。\n「送信先」（プリンター）を「PDFに保存」にして保存してください。");
+    return pPrint(dates);
+  }
+  const undo=pPrepare(dates);
+  setStatus("PDFを作成中…");
+  let r;
+  try{ r=await appRequest({type:"savePdf",filename:pFileName(dates,"pdf")}); }
+  catch(e){ r={result:"error",message:String(e&&e.message||e)}; }
+  finally{ undo(); setStatus(""); }
+  if(r.result==="ok") await say("PDFを保存しました。\n"+r.path);
+  else if(r.result!=="cancel") await say("PDFを保存できませんでした。"+(r.message?"\n\n詳細："+r.message:""));
+};
+// アプリ（C#）に頼んで、終わるまで待つ（chrome.webview のメッセージでやり取りする）
+function appRequest(msg){
+  const wv=window.chrome.webview, id=uid();
+  return new Promise(res=>{
+    const h=e=>{ const m=e.data; if(!m||m.id!==id) return; wv.removeEventListener("message",h); res(m); };
+    wv.addEventListener("message",h);
+    wv.postMessage({...msg,id});
+  });
+}
 // 印刷用の1日分（A4縦・紙のシフト表と同じ形）。時間帯は表示設定に関係なく 14:00〜22:00 に固定（単位はmm）
 function printDayHTML(d){
   const from=MIN_H*60, to=MAX_H*60, GH=256, ppm=GH/(to-from);
@@ -1988,7 +2026,8 @@ function printDayHTML(d){
   if(S.holidays[d]) bl+=`<div class="sh-hol">お休み</div>`;
   return `<div class="shpage">${h}<div class="sh-grid" style="height:${GH}mm">${g}<div class="sh-lanes">${bl}</div></div></div>`;
 }
-if(CLOUD){ $("printNotice").innerHTML="📄 選択したお知らせをPDFで保存（A4横・4枚付け）"; $("printBtn").innerHTML="📄 PDFで保存"; $("pGo").textContent="PDFを保存"; }
+function pFileName(dates,ext){ return `シフト表_${dates[0].replace(/-/g,"")}${dates.length>1?"-"+dates[dates.length-1].replace(/-/g,""):""}.${ext}`; }
+if(CLOUD){ $("printNotice").innerHTML="📄 選択したお知らせをPDFで保存（A4横・4枚付け）"; $("printBtn").innerHTML="📄 PDFで保存"; $("pGo").textContent="PDFを保存"; $("pPdf").hidden=true; }
 
 // ---------- 今すぐバックアップ（Googleドライブ） ----------
 const BK_FOLDER="1hS0IHYDygOmsDrA_7_AUAlVBlj_Woorq";

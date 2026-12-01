@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -79,6 +80,7 @@ namespace Work_Scheduler_Kanonji
             core.NewWindowRequested += OnNewWindowRequested;
             core.DownloadStarting += OnDownloadStarting;
             core.ContextMenuRequested += OnContextMenuRequested;
+            core.WebMessageReceived += OnWebMessageReceived;
 
             core.Navigate(AppUrl);
         }
@@ -152,6 +154,73 @@ namespace Work_Scheduler_Kanonji
                     }
                 }
             }));
+        }
+
+        /// <summary>
+        /// 画面（JavaScript）からの頼みごと。{type, id, ...} を受け取り、終わったら同じ id をつけて返事を送る。
+        ///   savePdf：いま印刷用に用意してあるページ（A4縦）を、保存先を選んでもらって PDF にする
+        /// </summary>
+        private async void OnWebMessageReceived(object sender, CoreWebView2WebMessageReceivedEventArgs e)
+        {
+            var js = new JavaScriptSerializer();
+            Dictionary<string, object> msg;
+            try { msg = js.Deserialize<Dictionary<string, object>>(e.WebMessageAsJson); }
+            catch { return; }
+            if (msg == null || !msg.TryGetValue("id", out var id)) return;
+            msg.TryGetValue("type", out var type);
+
+            var reply = new Dictionary<string, object> { { "id", id } };
+            try
+            {
+                if (type as string == "savePdf")
+                {
+                    msg.TryGetValue("filename", out var filename);
+                    string path = await SavePdfAsync(filename as string);
+                    reply["result"] = path == null ? "cancel" : "ok";
+                    reply["path"] = path;
+                }
+                else
+                {
+                    reply["result"] = "error";
+                    reply["message"] = "unknown request";
+                }
+            }
+            catch (Exception ex)
+            {
+                reply["result"] = "error";
+                reply["message"] = ex.Message;
+            }
+            try { webView.CoreWebView2?.PostWebMessageAsJson(js.Serialize(reply)); } catch { }
+        }
+
+        /// <summary>保存先を選んでもらい、印刷と同じ見た目（A4縦・余白なし・背景色あり）で PDF にする。やめたときは null</summary>
+        private async System.Threading.Tasks.Task<string> SavePdfAsync(string fileName)
+        {
+            if (string.IsNullOrWhiteSpace(fileName)) fileName = "シフト表.pdf";
+            foreach (char c in Path.GetInvalidFileNameChars()) fileName = fileName.Replace(c, '_');
+
+            var dlg = new SaveFileDialog
+            {
+                Title = "PDFの保存先を選んでください",
+                FileName = fileName,
+                DefaultExt = ".pdf",
+                Filter = "PDF ファイル (*.pdf)|*.pdf",
+                InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+            };
+            if (dlg.ShowDialog(this) != true) return null;
+
+            var ps = env.CreatePrintSettings();
+            ps.Orientation = CoreWebView2PrintOrientation.Portrait;
+            ps.PageWidth = 210 / 25.4;  // A4（インチ）
+            ps.PageHeight = 297 / 25.4;
+            ps.MarginTop = ps.MarginBottom = ps.MarginLeft = ps.MarginRight = 0;
+            ps.ShouldPrintBackgrounds = true; // 変更ありのコマの色
+            ps.ShouldPrintHeaderAndFooter = false;
+            ps.ScaleFactor = 1;
+
+            bool ok = await webView.CoreWebView2.PrintToPdfAsync(dlg.FileName, ps);
+            if (!ok) throw new IOException("PDFファイルを書き込めませんでした（ほかのアプリで開いていないか確認してください）。");
+            return dlg.FileName;
         }
 
         /// <summary>右クリックメニュー：「戻る」「再読み込み」などブラウザの項目を出さない</summary>
