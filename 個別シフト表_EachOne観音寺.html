@@ -257,7 +257,7 @@ body.ro .ro-badge{display:inline-block}
   <div id="origInfo"></div>
   <div class="form">
     <label>講師</label><input type="text" id="fTeacher" list="teacherList" placeholder="講師名を入力">
-    <label>生徒名</label><input type="text" id="fStudent" placeholder="例：河原 茜音">
+    <label>生徒名</label><input type="text" id="fStudent" placeholder="例：山田 花子">
     <label>学校</label><input type="text" id="fSchool" list="schoolList" placeholder="例：観音寺">
     <label>学年</label><input type="text" id="fGrade" placeholder="例：1">
     <label>教科</label><input type="text" id="fSubject" placeholder="例：数 / 英 / 数理">
@@ -1053,7 +1053,7 @@ function renderNotice(){
       <div class="body"><div class="sum">${esc(l.student)}（${esc(l.teacher)}）　${kind}${l.printed?`<small>印刷済み ${esc(l.printed)}</small>`:""}${l.lines?`<small>文面を手直し済み</small>`:""}${l.lineSent?`<small style="color:#06a24a">LINE送信済み</small>`:""}${l.noNotice?`<small style="color:#c00">お知らせ解除中</small>`:""}</div>
       ${ln.map((t,i)=>`<input class="ln" data-i="${i}" value="${esc(t)}">`).join("")}
       <div class="linebox">
-        <div class="row"><b style="color:#06a24a">LINE</b> 送り先：<input class="lname" placeholder="LINEの表示名をメモ（例：吉武 母）" value="${esc(S.lineNames[l.student]||"")}"></div>
+        <div class="row"><b style="color:#06a24a">LINE</b> 送り先：<input class="lname" placeholder="LINEの表示名をメモ（例：山田 母）" value="${esc(S.lineNames[l.student]||"")}"></div>
         <textarea class="ltext" rows="6">${esc(lineText(l))}</textarea>
         <div class="row"><button class="lcopy btn-line">📋 LINE用の文をコピー</button><button class="limg">🖼 お知らせ画像を保存</button>
           <label style="margin-left:auto"><input type="checkbox" class="lsent" ${l.lineSent?"checked":""}> LINEで送った${l.lineSent?`（${esc(l.lineSent)}）`:""}</label></div>
