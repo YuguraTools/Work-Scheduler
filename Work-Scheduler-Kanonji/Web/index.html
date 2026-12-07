@@ -326,6 +326,18 @@ body.ro .ro-badge{display:inline-block}
 .tdcal .d .tn{position:absolute;left:3px;top:1px;font-size:10px}
 .tdcal .d.pad{visibility:hidden}
 @media (max-width:700px){ .termSide{width:100%} .tprev{zoom:.4} }
+
+/* コマをカレンダーの日付へ運ぶ */
+.blk.carry{position:fixed!important;z-index:9999;pointer-events:none;width:auto!important;height:auto!important;background:rgba(255,255,255,.8)!important;border:1.5px solid #0a9be0;border-radius:14px;box-shadow:0 2px 8px rgba(0,0,0,.25);outline:none!important;opacity:.85}
+.blk.carry>*:not(.carryTag){display:none!important}
+.carryTag{display:block;padding:3px 10px 3px 24px;font-size:13px;font-weight:700;color:#0a6fa8;white-space:nowrap;position:relative}
+.carryTag::before{content:"➜";position:absolute;left:8px;top:2px;font-size:12px}
+body.carrying,body.carrying *{cursor:grabbing!important;user-select:none;-webkit-user-select:none}
+.cal .d.dropHover{outline:3px solid #f39a1f;outline-offset:-1px;background:#fff3e0!important;color:#111!important;animation:dropPulse .6s ease-out}
+@keyframes dropPulse{from{box-shadow:inset 0 0 0 0 rgba(243,154,31,.55)}to{box-shadow:inset 0 0 0 22px rgba(243,154,31,0)}}
+.dropPrev{position:absolute;z-index:9;pointer-events:none;border:2px dashed #0a9be0;background:rgba(10,155,224,.12);font-size:12px;font-weight:700;color:#0a7fbf;padding:2px 3px}
+.blk.justMoved{animation:justMoved 1.6s ease-out}
+@keyframes justMoved{0%,40%{box-shadow:0 0 0 5px #f39a1f}100%{box-shadow:0 0 0 0 rgba(243,154,31,0)}}
 </style>
 </head>
 <body>
@@ -945,7 +957,7 @@ function renderCal(){
     const cls=["d",work?"work":"off",w===0?"sun":w===6?"sat":"",ds===today?"today":"",ds===cur?"sel":"",chg[ds]?"chg":""].join(" ");
     h+=`<button class="${cls}" data-d="${ds}">${dd}${S.holidays[ds]?'<span class="hol">休</span>':""}${unp[ds]?'<span class="dot"></span>':""}${cnt[ds]?`<span class="n">${cnt[ds]}コマ</span>`:""}</button>`;
   }
-  h+=`</div><div class="cal-legend"><div class="lgi"><span class="sw" style="background:#ffe4ba"></span>変更あり</div><div class="lgi"><i></i>未印刷</div><div class="lgi"><span class="hol2">休</span>お休み</div></div><div class="cal-hint">日付を押すとその日のシフト表に移動します</div>`;
+  h+=`</div><div class="cal-legend"><div class="lgi"><span class="sw" style="background:#ffe4ba"></span>変更あり</div><div class="lgi"><i></i>未印刷</div><div class="lgi"><span class="hol2">休</span>お休み</div></div><div class="cal-hint">日付を押すとその日のシフト表に移動します<span class="ed"><br>コマをここへドラッグ：日付の上で止めるとその日が開き、離すと同じ時間のまま移ります</span></div>`;
   box.innerHTML=h;
   const mv=k=>{ const d=new Date(y,m-1+k,1); calYM=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`; renderCal(); };
   document.getElementById("calPrev").onclick=()=>mv(-1);
@@ -1004,7 +1016,8 @@ function renderShift(){
 let drag=null, lastTouch=0;
 function rzMode(t){ return t.classList.contains("rz")?"resize":t.classList.contains("rzt")?"resizeTop":null }
 function startDrag(l,b,x,y,onRz){
-  const d={l,b,sx:x,sy:y,mode:onRz||"move",start:l.start,lane:l.lane,dur:l.dur,moved:false};
+  const r0=b.getBoundingClientRect();
+  const d={l,b,sx:x,sy:y,ox:x-r0.left,oy:y-r0.top,mode:onRz||"move",start:l.start,lane:l.lane,dur:l.dur,moved:false};
   if(d.mode==="move"&&gsel.size>1&&gsel.has(l.id)){
     d.group=[...grid.querySelectorAll(".blk")].filter(el=>gsel.has(el.dataset.id)).map(el=>({l:S.lessons.find(x=>x.id===el.dataset.id),b:el})).filter(o=>o.l).map(o=>({...o,start:o.l.start,lane:o.l.lane,dur:o.l.dur}));
   }
@@ -1088,12 +1101,13 @@ function endMarquee(){
 }
 grid.addEventListener("pointermove",e=>{
   if(marq){ moveMarquee(e); return; }
-  if(!drag||drag.touch) return;
+  if(!drag||drag.touch||drag.carry) return;
   const dx=e.clientX-drag.sx, dy=e.clientY-drag.sy;
   if(!drag.moved && Math.abs(dx)<4 && Math.abs(dy)<4) return;
+  if(outOfGrid(e.clientX,e.clientY)){ enterCarry(e.clientX,e.clientY); return; }
   moveDrag(dx,dy);
 });
-grid.addEventListener("pointerup",e=>{ if(marq) endMarquee(); else if(drag&&!drag.touch) endDrag(); });
+grid.addEventListener("pointerup",e=>{ if(marq) endMarquee(); else if(drag&&!drag.touch&&!drag.carry) endDrag(); });
 grid.addEventListener("pointercancel",()=>{ if(marq) endMarquee(); });
 // スマホ：コマを長押し（約0.4秒）でつかんで動かす。すぐ指を動かすと普通のスクロール
 let tPend=null;
@@ -1113,14 +1127,129 @@ grid.addEventListener("touchstart",e=>{
 document.addEventListener("touchmove",e=>{
   const t=e.touches[0];
   if(tPend){ if(Math.abs(t.clientX-tPend.x)>8||Math.abs(t.clientY-tPend.y)>8){ clearTimeout(tPend.timer); tPend=null; } return; }
-  if(drag&&drag.touch){ e.preventDefault(); const dx=t.clientX-drag.sx, dy=t.clientY-drag.sy; if(drag.moved||Math.abs(dx)>3||Math.abs(dy)>3) moveDrag(dx,dy); }
+  if(drag&&drag.touch){
+    e.preventDefault();
+    if(drag.carry){ carryMove(t.clientX,t.clientY); return; }
+    const dx=t.clientX-drag.sx, dy=t.clientY-drag.sy;
+    if(!(drag.moved||Math.abs(dx)>3||Math.abs(dy)>3)) return;
+    if(outOfGrid(t.clientX,t.clientY)){ enterCarry(t.clientX,t.clientY); return; }
+    moveDrag(dx,dy);
+  }
 },{passive:false});
 document.addEventListener("touchend",e=>{
   lastTouch=Date.now();
   if(tPend){ const p=tPend; clearTimeout(p.timer); tPend=null; if(Date.now()-p.time<400){ e.preventDefault(); openEdit(p.l); } return; }
-  if(drag&&drag.touch){ e.preventDefault(); endDrag(); }
+  if(drag&&drag.touch){ e.preventDefault(); if(drag.carry){ const t=e.changedTouches[0]; carryEnd(t.clientX,t.clientY); } else endDrag(); }
 },{passive:false});
-document.addEventListener("touchcancel",()=>{ if(tPend){ clearTimeout(tPend.timer); tPend=null; } if(drag&&drag.touch){ drag=null; renderShift(); } });
+document.addEventListener("touchcancel",()=>{ if(tPend){ clearTimeout(tPend.timer); tPend=null; } if(drag&&drag.touch){ if(drag.carry) carryAbort(); else { drag=null; renderShift(); } } });
+
+// ---------- コマをカレンダーの日付へ運ぶ ----------
+// コマをシフト表の外（右のカレンダーなど）までドラッグすると「運ぶ」状態になる。
+// ・カレンダーの日付の上で少し止めると、その日のシフト表が開く → 好きな時間・列に落とせる
+// ・カレンダーの日付の上で離すと、同じ時間のまま、その日に移る
+// ・◀ ▶ の上で止めると、月が変わる
+function outOfGrid(x,y){
+  if(!drag||drag.mode!=="move"||drag.group) return false; // 複数選択のまとめ移動は今まで通り
+  const g=document.getElementById("grid"); if(!g) return false;
+  const r=g.getBoundingClientRect();
+  return x<r.left||x>r.right||y<r.top||y>r.bottom;
+}
+function enterCarry(x,y){
+  const b=drag.b, r=b.getBoundingClientRect(), gs=getComputedStyle(document.getElementById("grid"));
+  b.style.setProperty("--tfs",gs.getPropertyValue("--tfs")); b.style.setProperty("--vfs",gs.getPropertyValue("--vfs"));
+  b.style.width=r.width+"px"; b.style.height=r.height+"px";
+  b.classList.remove("msel"); b.classList.add("dragging","carry");
+  // 運んでいる間は、コマを小さな名札に変えて、カレンダーが見えるようにする
+  const tag=document.createElement("span"); tag.className="carryTag"; tag.textContent=drag.l.student+"　"+t24(drag.l.start)+"〜"; b.appendChild(tag);
+  document.body.appendChild(b); // シフト表を描き直しても消えないように、表の外に出しておく
+  document.body.classList.add("carrying");
+  drag.carry={key:null,timer:null,ph:null,x,y,scr:null};
+  drag.carry.scr=setInterval(carryScroll,30);
+  carryMove(x,y);
+}
+function carryClearHover(){
+  const c=drag&&drag.carry; if(!c) return;
+  clearTimeout(c.timer); clearInterval(c.timer); c.timer=null; c.key=null;
+  document.querySelectorAll("#calBox .dropHover").forEach(el=>el.classList.remove("dropHover"));
+}
+// 新しい日のシフト表の上で、落とす場所を点線で見せる
+function carryTarget(x,y){
+  const lanes=document.getElementById("lanes"); if(!lanes) return null;
+  const r=lanes.getBoundingClientRect(); if(x<r.left||x>r.right||y<r.top||y>r.bottom) return null;
+  const l=drag.l, c=viewCfg(cur), from=c.from*60, to=c.to*60, w=LANEW-(LANEW<100?6:12);
+  const start=Math.max(from,Math.min(to-l.dur,from+Math.round((y-drag.carry.oy0-r.top)/PPM/5)*5));
+  const lane=Math.max(0,Math.min(LANES_SHOWN-1,Math.floor((x-drag.ox+w/2-r.left-(LANEW<100?10:20))/LANEW)));
+  return {lanes,start,lane,from};
+}
+function carryMove(x,y){
+  const c=drag.carry, b=drag.b; c.x=x; c.y=y;
+  grid.querySelectorAll(`.blk[data-id="${drag.l.id}"]`).forEach(el=>el.style.visibility="hidden"); // 運んでいるコマが表にも出ないように
+  c.oy0=Math.min(drag.oy,drag.l.dur*PPM);
+  // 名札は指先・矢印の少し横に出す（スマホは指で隠れないよう上に）
+  if(drag.touch){ b.style.left=(x-b.offsetWidth/2)+"px"; b.style.top=(y-b.offsetHeight-34)+"px"; }
+  else { b.style.left=(x+16)+"px"; b.style.top=(y+18)+"px"; }
+  // 落とす場所の点線
+  const tg=carryTarget(x,y);
+  if(tg){
+    if(!c.ph||!c.ph.isConnected){ c.ph=document.createElement("div"); c.ph.className="dropPrev"; tg.lanes.appendChild(c.ph); }
+    c.ph.style.left=(tg.lane*LANEW+(LANEW<100?10:20))+"px"; c.ph.style.top=((tg.start-tg.from)*PPM)+"px";
+    c.ph.style.width=(LANEW-(LANEW<100?6:12))+"px"; c.ph.style.height=(drag.l.dur*PPM)+"px";
+    c.ph.textContent=t24(tg.start)+"〜";
+  }else if(c.ph){ c.ph.remove(); c.ph=null; }
+  // カレンダーの日付・◀▶の上で止めたとき
+  const el=document.elementFromPoint(x,y);
+  const cell=el&&el.closest("#calBox .d"), arw=el&&el.closest("#calPrev,#calNext");
+  const key=cell?"d:"+cell.dataset.d:arw?"a:"+arw.id:null;
+  if(key===c.key) return;
+  carryClearHover(); c.key=key;
+  if(cell){
+    cell.classList.add("dropHover");
+    const d=cell.dataset.d;
+    if(d!==cur) c.timer=setTimeout(()=>{ if(!drag||!drag.carry) return; cur=d; renderShift(); const k=c.key; c.key=null; carryMove(c.x,c.y); c.key=k; },600);
+  }else if(arw){
+    const id=arw.id; c.timer=setInterval(()=>{ if(!drag||!drag.carry){ return; } const a=document.getElementById(id); if(a) a.click(); },700);
+  }
+}
+// スマホ：画面の上下の端まで運んだら、自動でスクロール
+function carryScroll(){
+  const c=drag&&drag.carry; if(!c||!drag.touch) return;
+  const H=window.innerHeight, v=c.y>H-60?14:c.y<60?-14:0;
+  if(v){ window.scrollBy(0,v); carryMove(c.x,c.y); }
+}
+function carryStop(){
+  const d=drag; drag=null; if(!d||!d.carry) return d;
+  clearTimeout(d.carry.timer); clearInterval(d.carry.timer); clearInterval(d.carry.scr);
+  if(d.carry.ph) d.carry.ph.remove();
+  d.b.remove(); document.body.classList.remove("carrying");
+  document.querySelectorAll("#calBox .dropHover").forEach(el=>el.classList.remove("dropHover"));
+  return d;
+}
+function carryAbort(){ carryStop(); renderShift(); }
+async function carryEnd(x,y){
+  const d=drag, tg=carryTarget(x,y);
+  const el=document.elementFromPoint(x,y), cell=el&&el.closest("#calBox .d");
+  carryStop();
+  if(cell) await carryDrop(d.l,cell.dataset.d,d.l.start,+d.l.lane||0);
+  else if(tg) await carryDrop(d.l,cur,tg.start,tg.lane);
+  else renderShift(); // シフト表・カレンダー以外で離したら、やめる
+}
+async function carryDrop(l,date,start,lane){
+  if(S.holidays[date]&&!await ask(`${dShort(date)} はお休みの日です。それでもこの日に移しますか？`)){ renderShift(); return; }
+  autoFill(date); // まだ開いていない日は、先にレギュラーのコマを入れておく
+  const c=dayCfg(date), lo=Math.min(c.from*60,date===cur?viewCfg(cur).from*60:1e9), hi=Math.max(c.to*60,date===cur?viewCfg(cur).to*60:0);
+  const st=Math.max(lo,Math.min(hi-l.dur,start));
+  const ln=freeLane(date,st,l.dur,lane,l); // ふさがっていれば空いている列へ
+  if(!isWork(date)) S.extra[date]=1;
+  S.filled[date]=1;
+  if(l.date!==date) l.absent=false; // 別の日に移したら振替なので、欠席の斜線は外す
+  applyChange(l,{date,start:st,lane:ln}); save(); // 「戻る」1回で、この移動がまるごと元に戻る
+  cur=date; renderShift();
+  const nb=grid.querySelector(`.blk[data-id="${l.id}"]`);
+  if(nb){ nb.classList.add("justMoved"); nb.scrollIntoView({block:"nearest",inline:"nearest"}); setTimeout(()=>nb.classList.remove("justMoved"),1600); }
+}
+window.addEventListener("pointermove",e=>{ if(drag&&drag.carry&&!drag.touch&&e.pointerType!=="touch") carryMove(e.clientX,e.clientY); });
+window.addEventListener("pointerup",e=>{ if(drag&&drag.carry&&!drag.touch&&e.pointerType!=="touch") carryEnd(e.clientX,e.clientY); });
+document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&drag&&drag.carry) carryAbort(); });
 // ---------- 右クリックメニュー（欠席・切り取り・コピー・貼り付け） ----------
 let clip=null; // {mode:"cut"|"copy", id}
 const cm=document.getElementById("ctxMenu");
