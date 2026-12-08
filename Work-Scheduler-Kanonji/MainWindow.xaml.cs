@@ -158,11 +158,12 @@ namespace Work_Scheduler_Kanonji
 
         /// <summary>
         /// 画面（JavaScript）からの頼みごと。{type, id, ...} を受け取り、終わったら同じ id をつけて返事を送る。
-        ///   savePdf：いま印刷用に用意してあるページ（A4縦）を、保存先を選んでもらって PDF にする
+        ///   saveDocx：シフト表の Word ファイル（.docx、Base64）を保存先を選んでもらって保存する
+        ///   getVersion / checkUpdate / applyUpdate：GitHub Releases を使ったアプリバージョンの確認と更新
         /// </summary>
         private async void OnWebMessageReceived(object sender, CoreWebView2WebMessageReceivedEventArgs e)
         {
-            var js = new JavaScriptSerializer();
+            var js = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
             Dictionary<string, object> msg;
             try { msg = js.Deserialize<Dictionary<string, object>>(e.WebMessageAsJson); }
             catch { return; }
@@ -170,14 +171,34 @@ namespace Work_Scheduler_Kanonji
             msg.TryGetValue("type", out var type);
 
             var reply = new Dictionary<string, object> { { "id", id } };
+            bool shouldShutdown = false;
             try
             {
-                if (type as string == "savePdf")
+                string reqType = type as string;
+                if (reqType == "saveDocx")
                 {
                     msg.TryGetValue("filename", out var filename);
-                    string path = await SavePdfAsync(filename as string);
+                    msg.TryGetValue("data", out var data);
+                    string path = SaveDocx(filename as string, data as string);
                     reply["result"] = path == null ? "cancel" : "ok";
                     reply["path"] = path;
+                }
+                else if (reqType == "getVersion")
+                {
+                    reply["result"] = "ok";
+                    reply["currentVersion"] = AppUpdater.CurrentVersionText;
+                }
+                else if (reqType == "checkUpdate")
+                {
+                    var res = await AppUpdater.CheckForUpdateAsync();
+                    foreach (var kv in res) reply[kv.Key] = kv.Value;
+                    reply["result"] = "ok";
+                }
+                else if (reqType == "applyUpdate")
+                {
+                    await AppUpdater.ApplyUpdateAsync(ShowStatus);
+                    reply["result"] = "ok";
+                    shouldShutdown = true;
                 }
                 else
                 {
@@ -191,35 +212,39 @@ namespace Work_Scheduler_Kanonji
                 reply["message"] = ex.Message;
             }
             try { webView.CoreWebView2?.PostWebMessageAsJson(js.Serialize(reply)); } catch { }
+            if (shouldShutdown)
+            {
+                await System.Threading.Tasks.Task.Delay(150);
+                Application.Current?.Shutdown();
+            }
         }
 
-        /// <summary>保存先を選んでもらい、印刷と同じ見た目（A4縦・余白なし・背景色あり）で PDF にする。やめたときは null</summary>
-        private async System.Threading.Tasks.Task<string> SavePdfAsync(string fileName)
+        /// <summary>保存先を選んでもらい、Word ファイル（.docx）を書き込む。やめたときは null</summary>
+        private string SaveDocx(string fileName, string base64Data)
         {
-            if (string.IsNullOrWhiteSpace(fileName)) fileName = "シフト表.pdf";
+            if (string.IsNullOrWhiteSpace(fileName)) fileName = "シフト表.docx";
             foreach (char c in Path.GetInvalidFileNameChars()) fileName = fileName.Replace(c, '_');
+            if (string.IsNullOrEmpty(base64Data)) throw new ArgumentException("Wordファイルのデータが空です。");
 
             var dlg = new SaveFileDialog
             {
-                Title = "PDFの保存先を選んでください",
+                Title = "Wordファイルの保存先を選んでください",
                 FileName = fileName,
-                DefaultExt = ".pdf",
-                Filter = "PDF ファイル (*.pdf)|*.pdf",
+                DefaultExt = ".docx",
+                Filter = "Word 文書 (*.docx)|*.docx",
                 InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
             };
             if (dlg.ShowDialog(this) != true) return null;
 
-            var ps = env.CreatePrintSettings();
-            ps.Orientation = CoreWebView2PrintOrientation.Portrait;
-            ps.PageWidth = 210 / 25.4;  // A4（インチ）
-            ps.PageHeight = 297 / 25.4;
-            ps.MarginTop = ps.MarginBottom = ps.MarginLeft = ps.MarginRight = 0;
-            ps.ShouldPrintBackgrounds = true; // 変更ありのコマの色
-            ps.ShouldPrintHeaderAndFooter = false;
-            ps.ScaleFactor = 1;
-
-            bool ok = await webView.CoreWebView2.PrintToPdfAsync(dlg.FileName, ps);
-            if (!ok) throw new IOException("PDFファイルを書き込めませんでした（ほかのアプリで開いていないか確認してください）。");
+            byte[] bytes = Convert.FromBase64String(base64Data);
+            try
+            {
+                File.WriteAllBytes(dlg.FileName, bytes);
+            }
+            catch (IOException ex)
+            {
+                throw new IOException("Wordファイルを書き込めませんでした（Wordなどのアプリで開いたままになっていないか確認してください）。", ex);
+            }
             return dlg.FileName;
         }
 
