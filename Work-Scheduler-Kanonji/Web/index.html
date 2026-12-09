@@ -340,6 +340,8 @@ body.carrying,body.carrying *{cursor:grabbing!important;user-select:none;-webkit
 .dropPrev{position:absolute;z-index:9;pointer-events:none;border:2px dashed #0a9be0;background:rgba(10,155,224,.12);font-size:12px;font-weight:700;color:#0a7fbf;padding:2px 3px}
 .blk.justMoved{animation:justMoved 1.6s ease-out}
 @keyframes justMoved{0%,40%{box-shadow:0 0 0 5px #f39a1f}100%{box-shadow:0 0 0 0 rgba(243,154,31,0)}}
+#furiList .row{flex-wrap:wrap}#furiList .row .nm{flex:1 1 240px}#furiList .row button{white-space:nowrap}
+@media(max-width:700px){#furiList .row .nm{flex-basis:100%}}
 </style>
 </head>
 <body>
@@ -875,7 +877,7 @@ function gridHTML(d){
       ${blkInner(l)}
       ${needNotice(l)?'<span class="udot"></span>':""}
       ${l.off?'<span class="off">お休み</span>':""}
-      ${l.absent?'<div class="abs"></div>':""}${l.gslash?'<div class="abs k"></div>':""}
+      ${l.absent?'<div class="abs"></div>'+(enchoDone(l)?'<span class="off">延長で振替済</span>':""):""}${l.gslash?'<div class="abs k"></div>':""}
       ${PRINTING?"":dups.filter(o=>o.a===l||o.b===l).map(o=>`<div class="dup" style="top:${(o.s-l.start)*PPM-2}px;height:${(o.e-o.s)*PPM}px"></div>`).join("")}
       <div class="rzt"></div><div class="rz"></div></div>`;
   });
@@ -1251,7 +1253,7 @@ async function carryDrop(l,date,start,lane){
   const ln=freeLane(date,st,l.dur,lane,l); // ふさがっていれば空いている列へ
   if(!isWork(date)) S.extra[date]=1;
   S.filled[date]=1;
-  if(l.date!==date) l.absent=false; // 別の日に移したら振替なので、欠席の斜線は外す
+  if(l.date!==date){ l.absent=false; clearEncho(l); } // 別の日に移したら振替なので、欠席の斜線は外す
   applyChange(l,{date,start:st,lane:ln}); save(); // 「戻る」1回で、この移動がまるごと元に戻る
   cur=date; renderShift();
   const nb=grid.querySelector(`.blk[data-id="${l.id}"]`);
@@ -1299,7 +1301,7 @@ function pasteAt(date,start,lane){
     const ln=freeLane(date,st,src.dur,Math.max(0,baseL+((+src.lane||0)-minL)),mode==="cut"?src:null); // ふさがっていれば空いている列（なければ列を増やす）
     if(mode==="cut"){
       applyChange(src,{date,start:st,lane:ln});
-      src.absent=false; src.lines=null; src.printed=null; src.lineSent=null; // 振替先が決まったので、欠席の斜線は外す
+      src.absent=false; clearEncho(src); src.lines=null; src.printed=null; src.lineSent=null; // 振替先が決まったので、欠席の斜線は外す
     }else{
       S.lessons.push({id:uid(),teacher:src.teacher,student:src.student,school:src.school,grade:src.grade,subject:src.subject,
         date,start:st,dur:src.dur,lane:ln,mark:true,addl:true,off:false,orig:null,lines:null,printed:null});
@@ -1320,7 +1322,7 @@ grid.addEventListener("contextmenu",e=>{
       const ls=S.lessons.filter(x=>gsel.has(x.id)), n=ls.length;
       const allAbs=ls.every(x=>x.absent);
       showMenu(e.clientX,e.clientY,[
-        {label:allAbs?`欠席を取り消す`:`🚫 欠席（赤い斜線）`,fn:()=>{ ls.forEach(x=>x.absent=!allAbs); save(); renderShift(); }},
+        {label:allAbs?`欠席を取り消す`:`🚫 欠席（赤い斜線）`,fn:()=>{ ls.forEach(x=>{ x.absent=!allAbs; if(!x.absent) clearEncho(x); }); save(); renderShift(); }},
         {label:`✂ 切り取り（振替する）`,fn:()=>setClipMulti("cut",ls)},
         {label:`📄 コピー（追加授業）`,fn:()=>setClipMulti("copy",ls)},
         ...(ls.some(x=>x.orig)?[{label:`↩ 変更前に戻す`,fn:()=>{ ls.filter(x=>x.orig).forEach(revertLesson); }}]:[]),
@@ -1329,7 +1331,9 @@ grid.addEventListener("contextmenu",e=>{
       return;
     }
     showMenu(e.clientX,e.clientY,[
-      {label:l.absent?"欠席を取り消す":"🚫 欠席（赤い斜線）",fn:()=>{ l.absent=!l.absent; save(); renderShift(); }},
+      {label:l.absent?"欠席を取り消す":"🚫 欠席（赤い斜線）",fn:()=>{ l.absent=!l.absent; if(!l.absent) clearEncho(l); save(); renderShift(); }},
+      ...(l.absent?[{label:enchoDone(l)?"⏱ 延長での振替をやり直す":"⏱ 延長で振替",fn:()=>openEncho(l)}]:[]),
+      ...(l.absent&&enchoDone(l)?[{label:"⏱ 延長での振替を取り消す（振替未設定に戻す）",fn:()=>{ clearEncho(l); save(); renderShift(); }}]:[]),
       {label:"✂ 切り取り（振替する）",fn:()=>setClip("cut",l)},
       {label:"📄 コピー（追加授業）",fn:()=>setClip("copy",l)},
       ...(l.orig?[{label:"↩ 変更前に戻す",fn:()=>revertLesson(l)}]:[]),
@@ -1458,7 +1462,7 @@ $("dDelete").onclick=async()=>{
 // 振替・移動したコマを、変更前の日時に戻す
 function revertLesson(l){
   if(l.orig) Object.assign(l,{date:l.orig.date,start:l.orig.start,dur:l.orig.dur,lane:l.orig.lane});
-  l.orig=null; l.rechg=false; l.first=null; l.furikae=false; l.ghost=null; l.lines=null; l.printed=null; save(); renderShift();
+  l.orig=null; l.rechg=false; l.first=null; l.furikae=false; l.ghost=null; l.lines=null; l.printed=null; l.enchoFrom=null; save(); renderShift();
 }
 
 // ---------- 生徒・先生・学校の登録 ----------
@@ -1712,6 +1716,7 @@ function autoLines(l){
   if(l.furikae&&l.orig){ const o=l.orig;
     return [name,`${dLong(o.date)}　${tN(o.start)}～${tN(o.start+o.dur)}の指導はお休みとなります`,`振替として、${dLong(l.date)}　${tN(l.start)}～${tN(l.start+l.dur)}に指導いたします`,ext?`★ ${ext}分時間を延長して指導いたします！`:st.closing]; }
   if(l.addl) return [name,"追加授業のお知らせです",`${dLong(l.date)}　${tN(l.start)}～${tN(l.start+l.dur)}に指導いたします`,st.closing];
+  if(ext&&l.enchoFrom) return [name,`${dLong(l.enchoFrom.date)}のお休みの振替です`,`${dLong(l.date)}　${tN(l.start)}～${tN(l.start+l.dur)}に指導いたします`,`★ ${ext}分時間を延長して指導いたします！`];
   return [name,st.reason,`${dLong(l.date)}　${tN(l.start)}～${tN(l.start+l.dur)}に指導いたします`,ext?`★ ${ext}分時間を延長して指導いたします！`:st.closing];
 }
 function linesOf(l){ return l.lines||autoLines(l) }
@@ -1722,19 +1727,104 @@ function lineText(l){
 }
 function targets(all,incHidden){ return S.lessons.filter(l=>isGrey(l)&&(incHidden||(!l.noNotice&&!inTerm(l)))).sort((a,b)=>(a.date+String(a.start).padStart(4,"0")).localeCompare(b.date+String(b.start).padStart(4,"0"))) }
 function updateBadge(){ const n=targets(true).filter(l=>!l.printed).length; // すべての日程の未印刷の数
-  $("badge").textContent=n||""; const f=S.lessons.filter(l=>l.absent).length; $("furiBadge").textContent=f||""; }
+  $("badge").textContent=n||""; const f=S.lessons.filter(pendAbs).length; $("furiBadge").textContent=f||""; }
 // 振替未設定（欠席のまま）の一覧
 function renderFuri(){
-  const list=S.lessons.filter(l=>l.absent).sort((a,b)=>(a.date+String(a.start).padStart(4,"0")).localeCompare(b.date+String(b.start).padStart(4,"0")));
-  $("furiList").innerHTML=list.length?list.map(l=>`<div class="row" data-id="${l.id}"><div class="nm"><b>${dJ(l.date)} ${t24(l.start)}〜${t24(l.start+l.dur)}</b>　${esc(l.student)}<small>${esc(l.school||"")}${esc(l.grade||"")}${l.teacher?"　講師："+esc(l.teacher):""}</small></div><button class="fOpen">この日を開く</button><button class="fMove primary">振替する</button><button class="fCancel">欠席を取り消す</button></div>`).join(""):'<div class="empty">振替が決まっていない欠席はありません。</div>';
+  const list=S.lessons.filter(pendAbs).sort((a,b)=>(a.date+String(a.start).padStart(4,"0")).localeCompare(b.date+String(b.start).padStart(4,"0")));
+  $("furiList").innerHTML=list.length?list.map(l=>`<div class="row" data-id="${l.id}"><div class="nm"><b>${dJ(l.date)} ${t24(l.start)}〜${t24(l.start+l.dur)}</b>　${esc(l.student)}<small>${esc(l.school||"")}${esc(l.grade||"")}${l.teacher?"　講師："+esc(l.teacher):""}</small></div><button class="fOpen">この日を開く</button><button class="fMove primary">振替する</button><button class="fEncho">⏱ 延長で振替</button><button class="fCancel">欠席を取り消す</button></div>`).join(""):'<div class="empty">振替が決まっていない欠席はありません。</div>';
 }
 $("furiList").addEventListener("click",e=>{
   const row=e.target.closest(".row"); if(!row) return;
   const l=S.lessons.find(x=>x.id===row.dataset.id); if(!l) return;
   if(e.target.classList.contains("fOpen")){ cur=l.date; showTab("shift"); }
   else if(e.target.classList.contains("fMove")){ cur=l.date; clip={mode:"cut",id:l.id,ids:[l.id]}; showTab("shift"); }
+  else if(e.target.classList.contains("fEncho")) openEncho(l);
   else if(e.target.classList.contains("fCancel")){ l.absent=false; save(); renderFuri(); }
 });
+
+// ---------- 延長で振替（お休みの分を、これからの授業を延長して埋める） ----------
+// 欠席のコマ：encho＝延長したコマのidの一覧（振替済み）。延長したコマ：enchoFrom＝どのお休みの振替か
+// 延長したコマが消えたり「変更前に戻す」で延長が外れたりしたら、また振替未設定に戻る
+function enchoDone(a){ return !!(a.encho&&a.encho.some(id=>S.lessons.some(x=>x.id===id&&x.enchoFrom&&x.enchoFrom.id===a.id))) }
+function pendAbs(l){ return l.absent&&!enchoDone(l) }
+function clearEncho(a){
+  if(!a||!a.encho) return;
+  S.lessons.forEach(x=>{ if(x.enchoFrom&&x.enchoFrom.id===a.id){ x.enchoFrom=null; x.lines=null; } });
+  a.encho=null;
+}
+document.body.insertAdjacentHTML("beforeend",`<dialog id="enchoDlg" style="width:min(560px,96vw)">
+  <h3>⏱ 延長で振替</h3>
+  <div id="ecInfo" style="font-weight:700;margin-bottom:8px"></div>
+  <div class="form"><label>1回の延長</label><select id="ecExt"><option value="15">15分</option><option value="20">20分</option><option value="30" selected>30分</option><option value="45">45分</option><option value="60">60分</option></select></div>
+  <h4 style="margin:12px 0 4px">延長するコマ（この生徒のこれからの授業）</h4>
+  <div class="note" style="margin-bottom:6px">チェックしたコマの終わりの時刻を延ばします。すでに延長してあるコマは、そのまま振替に数えます。</div>
+  <div id="ecList" class="plist"></div>
+  <div id="ecSum" style="font-weight:700"></div>
+  <div class="dlgbtns"><div></div><div><button id="ecCancel">キャンセル</button><button id="ecOk" class="primary">延長して振替</button></div></div>
+</dialog>`);
+let EC=null; // {a:欠席のコマ, cands:[候補]}
+const sameStu=(a,b)=>a.student===b.student&&(!a.school||!b.school||a.school===b.school);
+const extOf=l=>l.orig&&l.dur>l.orig.dur?l.dur-l.orig.dur:0;
+function enchoCands(a){
+  const out=[], from=a.date>todayS()?a.date:todayS();
+  for(let i=1,d=addDays(from,1);i<=91;i++,d=addDays(d,1)){
+    if(S.holidays[d]) continue;
+    const ls=S.lessons.filter(l=>l.date===d);
+    if(S.filled[d]||ls.length){
+      ls.filter(l=>l!==a&&sameStu(l,a)&&!l.absent&&!l.off).forEach(l=>{
+        if(l.enchoFrom&&l.enchoFrom.id!==a.id) return; // 別のお休みの振替で延長したコマは出さない
+        out.push({date:d,start:l.start,dur:l.dur,id:l.id,ext:extOf(l)});
+      });
+    }else if(isWork(d)){
+      regForDate(d).filter(r=>sameStu(r,a)).forEach(r=>out.push({date:d,start:r.start,dur:r.dur,reg:true,ext:0}));
+    }
+    if(out.length>=12) break;
+  }
+  return out.sort((x,y)=>(x.date+String(x.start).padStart(4,"0")).localeCompare(y.date+String(y.start).padStart(4,"0")));
+}
+function openEncho(a){
+  if(!canWrite) return;
+  EC={a,cands:enchoCands(a)};
+  $("ecInfo").textContent=`${a.student}　${dJ(a.date)} ${t24(a.start)}〜${t24(a.start+a.dur)}（${a.dur}分）のお休み`;
+  preselEncho(); $("enchoDlg").showModal();
+}
+function preselEncho(){
+  const ext=+$("ecExt").value, a=EC.a; let need=a.dur;
+  // すでに延長してあるコマを先に数え、足りない分を近い日から選ぶ
+  EC.cands.forEach(c=>c.on=false);
+  EC.cands.filter(c=>c.ext>0).forEach(c=>{ if(need>0){ c.on=true; need-=c.ext; } });
+  EC.cands.filter(c=>!c.ext).forEach(c=>{ if(need>0){ c.on=true; need-=ext; } });
+  renderEncho();
+}
+function renderEncho(){
+  const ext=+$("ecExt").value, a=EC.a;
+  $("ecList").innerHTML=EC.cands.length?EC.cands.map((c,i)=>{
+    const add=c.ext||ext;
+    return `<label class="row" style="cursor:pointer"><input type="checkbox" data-i="${i}" ${c.on?"checked":""}><div class="nm"><b>${dJ(c.date)}</b>　${t24(c.start)}〜${t24(c.start+c.dur)}${c.ext?`<small>延長済み（＋${c.ext}分）</small>`:`<small>→ ${t24(c.start+c.dur+add)}まで</small>`}</div></label>`;
+  }).join(""):'<div class="empty">これからの授業が見つかりません。先にシフト表でコマを入れてください。</div>';
+  const tot=EC.cands.filter(c=>c.on).reduce((s,c)=>s+(c.ext||ext),0);
+  $("ecSum").innerHTML=`延長の合計 ${tot}分 ／ お休み ${a.dur}分`+(tot<a.dur?`<span style="color:#c00">（${a.dur-tot}分たりません）</span>`:tot>a.dur?`<span style="color:#b25e00">（${tot-a.dur}分多い）</span>`:" ✓");
+  $("ecOk").disabled=!EC.cands.some(c=>c.on);
+}
+$("ecExt").onchange=preselEncho;
+$("ecList").addEventListener("change",e=>{ const c=EC.cands[+e.target.dataset.i]; if(c){ c.on=e.target.checked; renderEncho(); } });
+$("ecCancel").onclick=()=>$("enchoDlg").close();
+$("ecOk").onclick=()=>{
+  const ext=+$("ecExt").value, a=EC.a, ids=[];
+  clearEncho(a);
+  EC.cands.filter(c=>c.on).forEach(c=>{
+    if(c.reg){ autoFill(c.date); S.filled[c.date]=1; }
+    const l=c.id?S.lessons.find(x=>x.id===c.id):S.lessons.find(x=>x.date===c.date&&sameStu(x,a)&&x.start===c.start&&!x.absent);
+    if(!l) return;
+    if(!extOf(l)) applyChange(l,{dur:l.dur+ext});
+    l.enchoFrom={id:a.id,date:a.date}; l.lines=null; l.printed=null; l.noNotice=false;
+    ids.push(l.id);
+  });
+  if(ids.length) a.encho=ids;
+  save(); $("enchoDlg").close();
+  if(!$("tab-furi").hidden) renderFuri(); else renderShift();
+  updateBadge();
+};
 
 // 用紙上の文字位置（用紙画像 537×375 に対する位置）
 const LINES=[{y:162,x:34,w:462},{y:202,x:34,w:462},{y:248,x:34,w:462},{y:286,x:34,w:462}];
