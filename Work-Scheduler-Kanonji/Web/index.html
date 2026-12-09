@@ -2157,18 +2157,37 @@ function bytesToBase64(u8){
 }
 function buildShiftDocx(dates){
   const mmTw=mm=>Math.max(0,Math.round(mm*56.6929));
-  const mmPt=mm=>(mm*2.83465).toFixed(2);
+  const mmEmu=mm=>Math.round(mm*36000);
   const mmHp=mm=>Math.max(7,Math.round(mm*2.83465*2));
   const f=v=>v.toFixed(2);
-  const fontRPr=(font,hp,bold,color)=>`<w:rPr><w:rFonts w:ascii="${font}" w:eastAsia="${font}" w:hAnsi="${font}" w:cs="${font}"/>${bold?"<w:b/><w:bCs/>":""}${color?`<w:color w:val="${color}"/>`:""}<w:sz w:val="${hp}"/><w:szCs w:val="${hp}"/></w:rPr>`;
+  const zenV=s=>String(s??"").replace(/[0-9A-Za-z]/g,c=>String.fromCharCode(c.charCodeAt(0)+0xFEE0));
+  const fontRPr=(font,hp,bold,color)=>`<w:rPr><w:rFonts w:ascii="${font}" w:eastAsia="${font}" w:hAnsi="${font}" w:cs="${font}" w:hint="eastAsia"/>${bold?"<w:b/><w:bCs/>":""}${color?`<w:color w:val="${color}"/>`:""}<w:sz w:val="${hp}"/><w:szCs w:val="${hp}"/><w:lang w:val="ja-JP" w:eastAsia="ja-JP"/></w:rPr>`;
   const run=(txt,font,hp,bold,color)=>`<w:r>${fontRPr(font,hp,bold,color)}<w:t xml:space="preserve">${xmlEsc(txt)}</w:t></w:r>`;
   const tinyP=`<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/><w:szCs w:val="2"/></w:rPr></w:pPr></w:p>`;
   const sectProps=`<w:sectPr><w:type w:val="nextPage"/><w:pgSz w:w="11906" w:h="16838" w:orient="portrait"/><w:pgMar w:top="1020" w:right="567" w:bottom="340" w:left="454" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr>`;
   const nilBorders=`<w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders>`;
   const nilCellBorders=`<w:tcBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/></w:tcBorders>`;
   let shapeId=1;
-  const nextId=()=>"s"+(shapeId++);
+  const nextId=()=>shapeId++;
   const GOTHIC="BIZ UDPGothic", MINCHO="BIZ UDPMincho Medium";
+  const anchor=(xMm,yMm,wMm,hMm,relH,behind,wsp)=>{
+    const id=nextId(), x=mmEmu(xMm), y=mmEmu(yMm), cx=Math.max(0,mmEmu(wMm)), cy=Math.max(0,mmEmu(hMm));
+    return `<wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="${relH}" behindDoc="${behind}" locked="0" layoutInCell="1" allowOverlap="1">`
+      +`<wp:simplePos x="0" y="0"/>`
+      +`<wp:positionH relativeFrom="page"><wp:posOffset>${x}</wp:posOffset></wp:positionH>`
+      +`<wp:positionV relativeFrom="page"><wp:posOffset>${y}</wp:posOffset></wp:positionV>`
+      +`<wp:extent cx="${cx}" cy="${cy}"/>`
+      +`<wp:effectExtent l="0" t="0" r="0" b="0"/>`
+      +`<wp:wrapNone/>`
+      +`<wp:docPr id="${id}" name="s${id}"/>`
+      +`<wp:cNvGraphicFramePr/>`
+      +`<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape">${wsp}</a:graphicData></a:graphic>`
+      +`</wp:anchor>`;
+  };
+  const dmlBox=(wMm,hMm,fillXml,lnXml,contentXml,vAnchor="t")=>
+    `<wps:wsp><wps:cNvSpPr txBox="1"/><wps:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${mmEmu(wMm)}" cy="${mmEmu(hMm)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom>${fillXml}${lnXml}</wps:spPr><wps:txbx><w:txbxContent>${contentXml}</w:txbxContent></wps:txbx><wps:bodyPr rot="0" vert="horz" wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" anchor="${vAnchor}"><a:noAutofit/></wps:bodyPr></wps:wsp>`;
+  const dmlLine=(wMm,hMm,colHex,swEmu,dash,flipV)=>
+    `<wps:wsp><wps:cNvCnPr/><wps:spPr><a:xfrm${flipV?' flipV="1"':""}><a:off x="0" y="0"/><a:ext cx="${mmEmu(wMm)}" cy="${mmEmu(hMm)}"/></a:xfrm><a:prstGeom prst="line"><a:avLst/></a:prstGeom><a:ln w="${swEmu}"><a:solidFill><a:srgbClr val="${colHex}"/></a:solidFill>${dash?'<a:prstDash val="dash"/>':""}</a:ln></wps:spPr><wps:bodyPr/></wps:wsp>`;
 
   const pagesXml=dates.map((d,pi)=>withDay(d,()=>{
     const from=MIN_H*60, to=MAX_H*60, GH=256, ppm=GH/(to-from);
@@ -2181,7 +2200,9 @@ function buildShiftDocx(dates){
     const teachers=Object.keys(tst).sort((a,b)=>tst[a]-tst[b]);
 
     let picts="";
-    const addPict=shape=>{ picts+=`<w:r><w:pict>${shape}</w:pict></w:r>`; };
+    const addShape=(dml,vml)=>{
+      picts+=`<w:r><mc:AlternateContent><mc:Choice Requires="wps"><w:drawing>${dml}</w:drawing></mc:Choice><mc:Fallback><w:pict>${vml}</w:pict></mc:Fallback></mc:AlternateContent></w:r>`;
+    };
 
     // 1. ヘッダー（曜日・日付・担当講師・生徒数）
     const hLeftW=mmTw(56), hMidW=mmTw(108), hRightW=mmTw(192)-hLeftW-hMidW;
@@ -2197,65 +2218,91 @@ function buildShiftDocx(dates){
       +`<w:tc><w:tcPr><w:tcW w:w="${hMidW}" w:type="dxa"/>${nilCellBorders}<w:vAlign w:val="center"/></w:tcPr><w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="220" w:lineRule="auto"/></w:pPr>${tchRuns}</w:p></w:tc>`
       +`<w:tc><w:tcPr><w:tcW w:w="${hRightW}" w:type="dxa"/>${nilCellBorders}<w:vAlign w:val="center"/></w:tcPr><w:p><w:pPr><w:jc w:val="right"/><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr>${cntRuns}</w:p></w:tc>`
       +`</w:tr></w:tbl>`;
-    addPict(`<v:rect id="${nextId()}" stroked="f" filled="f" style="position:absolute;margin-left:${f(leftM)}mm;margin-top:${f(topM)}mm;width:192mm;height:${f(headH)}mm;mso-position-horizontal-relative:page;mso-position-vertical-relative:page;z-index:10"><v:textbox inset="0,0,0,0" style="mso-fit-shape-to-text:f"><w:txbxContent>${headTbl}${tinyP}</w:txbxContent></v:textbox></v:rect>`);
+    addShape(
+      anchor(leftM,topM,192,headH,251658240,0,dmlBox(192,headH,"<a:noFill/>",'<a:ln><a:noFill/></a:ln>',headTbl+tinyP,"ctr")),
+      `<v:rect id="s${nextId()}" stroked="f" filled="f" style="position:absolute;margin-left:${f(leftM)}mm;margin-top:${f(topM)}mm;width:192mm;height:${f(headH)}mm;mso-position-horizontal-relative:page;mso-position-vertical-relative:page;z-index:10"><v:textbox inset="0,0,0,0" style="mso-fit-shape-to-text:f"><w:txbxContent>${headTbl}${tinyP}</w:txbxContent></v:textbox></v:rect>`
+    );
 
-    // 2. 時刻線・時刻ラベル
+    // 2. 時刻線・時刻ラベル（コマの背面に配置）
+    let bgRelH=251658250;
     for(let m=from;m<=to;m+=10){
       const y=gridTop+(m-from)*ppm;
       const isH=m%60===0, isHH=m%30===0;
-      const lx=isHH?21:22, col=isHH?"#000000":"#555555", sw=isH?"1.25pt":isHH?"0.85pt":"0.45pt";
-      addPict(`<v:line id="${nextId()}" style="position:absolute;mso-position-horizontal-relative:page;mso-position-vertical-relative:page;z-index:20" from="${f(lx)}mm,${f(y)}mm" to="200mm,${f(y)}mm" strokecolor="${col}" strokeweight="${sw}">${isHH?"":'<v:stroke dashstyle="dash"/>'}</v:line>`);
+      const lx=isHH?21:22, colHex=isHH?"000000":"555555", sw=isH?"1.25pt":isHH?"0.85pt":"0.45pt";
+      const swEmu=isH?15875:isHH?10795:5715;
+      addShape(
+        anchor(lx,y,200-lx,0,bgRelH++,1,dmlLine(200-lx,0,colHex,swEmu,!isHH,false)),
+        `<v:line id="s${nextId()}" style="position:absolute;mso-position-horizontal-relative:page;mso-position-vertical-relative:page;z-index:-100" from="${f(lx)}mm,${f(y)}mm" to="200mm,${f(y)}mm" strokecolor="#${colHex}" strokeweight="${sw}">${isHH?"":'<v:stroke dashstyle="dash"/>'}</v:line>`
+      );
       if(isHH){
-        addPict(`<v:rect id="${nextId()}" stroked="f" filled="f" style="position:absolute;margin-left:${f(leftM)}mm;margin-top:${f(y-2.2)}mm;width:12mm;height:4.4mm;mso-position-horizontal-relative:page;mso-position-vertical-relative:page;z-index:22"><v:textbox inset="0,0,0,0" style="mso-fit-shape-to-text:f"><w:txbxContent><w:p><w:pPr><w:jc w:val="right"/><w:spacing w:before="0" w:after="0" w:line="200" w:lineRule="auto"/></w:pPr>${run(t12(m),GOTHIC,17,false)}</w:p></w:txbxContent></v:textbox></v:rect>`);
+        const lblP=`<w:p><w:pPr><w:jc w:val="right"/><w:spacing w:before="0" w:after="0" w:line="200" w:lineRule="auto"/></w:pPr>${run(t12(m),GOTHIC,17,false)}</w:p>`;
+        addShape(
+          anchor(leftM,y-2.2,12,4.4,bgRelH++,1,dmlBox(12,4.4,"<a:noFill/>",'<a:ln><a:noFill/></a:ln>',lblP,"ctr")),
+          `<v:rect id="s${nextId()}" stroked="f" filled="f" style="position:absolute;margin-left:${f(leftM)}mm;margin-top:${f(y-2.2)}mm;width:12mm;height:4.4mm;mso-position-horizontal-relative:page;mso-position-vertical-relative:page;z-index:-50"><v:textbox inset="0,0,0,0" style="mso-fit-shape-to-text:f"><w:txbxContent>${lblP}</w:txbxContent></v:textbox></v:rect>`
+        );
       }
     }
 
-    // 3. コマ（色・講師名・縦書き生徒名・学校学年教科・斜線）
-    let z=30;
+    // 3. コマ（不透明背景・講師名・縦書き生徒名・学校学年教科・斜線）
+    let z=30, blkRelH=251668240;
     [...day,...ghostPseudo(d)].forEach(l=>{
       const bx=lanesLeft+l.lane*LW+0.6, by=gridTop+(l.start-from)*ppm, bw=LW-1.2, bh=l.dur*ppm;
       const th=Math.min(7,Math.max(3,bh*0.35)), room=Math.max(2,bh-th-1.6);
       const tfHp=Math.max(8,Math.round(Math.min(5,bw*0.3,th*0.75)*2.83465*2));
       const fitHp=t=>{ const k=[...t].filter(c=>!/\s/.test(c)).length, sp=[...t].filter(c=>/\s/.test(c)).length; return mmHp(Math.max(1.8,Math.min(4.2,bw*0.4,room/(k*1.05+sp*0.35+0.2)))); };
-      const fill=isGrey(l)?(inTerm(l)?"#cdeefe":"#ffe4ba"):"#ffffff";
+      const fillHex=isGrey(l)?(inTerm(l)?"CDEEFE":"FFE4BA"):"FFFFFF";
+      const shd=`<w:shd w:val="clear" w:color="auto" w:fill="${fillHex}"/>`;
       const bwTw=mmTw(bw), halfTw=Math.floor(bwTw/2), half2Tw=bwTw-halfTw;
-      const thTw=mmTw(th), row2Tw=Math.max(120,mmTw(bh)-thTw-24);
-      const stu=zen(l.student||""), info=zen(lessonInfo(l));
-      const tbl=`<w:tbl><w:tblPr><w:tblW w:w="${bwTw}" w:type="dxa"/>${nilBorders}<w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="8" w:type="dxa"/><w:bottom w:w="24" w:type="dxa"/><w:right w:w="8" w:type="dxa"/></w:tblCellMar></w:tblPr>`
+      const thTw=mmTw(th), row2Tw=Math.max(120,mmTw(bh)-thTw-36);
+      const stu=zenV(l.student||""), info=zenV(lessonInfo(l));
+      const tbl=`<w:tbl><w:tblPr><w:tblW w:w="${bwTw}" w:type="dxa"/>${nilBorders}${shd}<w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="8" w:type="dxa"/><w:bottom w:w="36" w:type="dxa"/><w:right w:w="8" w:type="dxa"/></w:tblCellMar></w:tblPr>`
         +`<w:tblGrid><w:gridCol w:w="${halfTw}"/><w:gridCol w:w="${half2Tw}"/></w:tblGrid>`
         +`<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="${thTw}" w:hRule="exact"/></w:trPr>`
-        +`<w:tc><w:tcPr><w:tcW w:w="${bwTw}" w:type="dxa"/><w:gridSpan w:val="2"/>${nilCellBorders}<w:vAlign w:val="center"/></w:tcPr><w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="0" w:line="200" w:lineRule="auto"/></w:pPr>${run(l.teacher||"",GOTHIC,tfHp,true)}</w:p></w:tc></w:tr>`
+        +`<w:tc><w:tcPr><w:tcW w:w="${bwTw}" w:type="dxa"/><w:gridSpan w:val="2"/>${nilCellBorders}${shd}<w:vAlign w:val="center"/></w:tcPr><w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="0" w:line="200" w:lineRule="auto"/></w:pPr>${run(l.teacher||"",GOTHIC,tfHp,true)}</w:p></w:tc></w:tr>`
         +`<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="${row2Tw}" w:hRule="exact"/></w:trPr>`
-        +`<w:tc><w:tcPr><w:tcW w:w="${halfTw}" w:type="dxa"/>${nilCellBorders}<w:textDirection w:val="tbRl"/><w:vAlign w:val="center"/></w:tcPr><w:p><w:pPr><w:jc w:val="right"/><w:spacing w:before="0" w:after="0" w:line="200" w:lineRule="auto"/></w:pPr>${run(stu,MINCHO,fitHp(stu),false)}</w:p></w:tc>`
-        +`<w:tc><w:tcPr><w:tcW w:w="${half2Tw}" w:type="dxa"/>${nilCellBorders}<w:textDirection w:val="tbRl"/><w:vAlign w:val="center"/></w:tcPr><w:p><w:pPr><w:jc w:val="right"/><w:spacing w:before="0" w:after="0" w:line="200" w:lineRule="auto"/></w:pPr>${run(info,MINCHO,fitHp(info),false)}</w:p></w:tc>`
+        +`<w:tc><w:tcPr><w:tcW w:w="${halfTw}" w:type="dxa"/>${nilCellBorders}${shd}<w:textDirection w:val="tbRlV"/><w:vAlign w:val="center"/></w:tcPr><w:p><w:pPr><w:jc w:val="right"/><w:spacing w:before="0" w:after="0" w:line="200" w:lineRule="auto"/></w:pPr>${run(stu,MINCHO,fitHp(stu),false)}</w:p></w:tc>`
+        +`<w:tc><w:tcPr><w:tcW w:w="${half2Tw}" w:type="dxa"/>${nilCellBorders}${shd}<w:textDirection w:val="tbRlV"/><w:vAlign w:val="center"/></w:tcPr><w:p><w:pPr><w:jc w:val="right"/><w:spacing w:before="0" w:after="0" w:line="200" w:lineRule="auto"/></w:pPr>${run(info,MINCHO,fitHp(info),false)}</w:p></w:tc>`
         +`</w:tr></w:tbl>`;
-      addPict(`<v:rect id="${nextId()}" fillcolor="${fill}" strokecolor="#000000" strokeweight="1pt" style="position:absolute;margin-left:${f(bx)}mm;margin-top:${f(by)}mm;width:${f(bw)}mm;height:${f(bh)}mm;mso-position-horizontal-relative:page;mso-position-vertical-relative:page;z-index:${z++}"><v:textbox inset="0,0,0,0" style="mso-fit-shape-to-text:f"><w:txbxContent>${tbl}${tinyP}</w:txbxContent></v:textbox></v:rect>`);
+      addShape(
+        anchor(bx,by,bw,bh,blkRelH,0,dmlBox(bw,bh,`<a:solidFill><a:srgbClr val="${fillHex}"/></a:solidFill>`,'<a:ln w="12700"><a:solidFill><a:srgbClr val="000000"/></a:solidFill></a:ln>',tbl+tinyP,"t")),
+        `<v:rect id="s${nextId()}" filled="t" fillcolor="#${fillHex}" strokecolor="#000000" strokeweight="1pt" style="position:absolute;margin-left:${f(bx)}mm;margin-top:${f(by)}mm;width:${f(bw)}mm;height:${f(bh)}mm;mso-position-horizontal-relative:page;mso-position-vertical-relative:page;z-index:${z++}"><v:fill on="t" type="solid" color="#${fillHex}" opacity="1"/><v:textbox inset="0,0,0,0" style="mso-fit-shape-to-text:f"><w:txbxContent>${tbl}${tinyP}</w:txbxContent></v:textbox></v:rect>`
+      );
+      blkRelH+=10;
       if(l.absent||l.gslash){
-        addPict(`<v:line id="${nextId()}" style="position:absolute;mso-position-horizontal-relative:page;mso-position-vertical-relative:page;flip:y;z-index:${z++}" from="${f(bx)}mm,${f(by)}mm" to="${f(bx+bw)}mm,${f(by+bh)}mm" strokecolor="#e00000" strokeweight="1.5pt"/>`);
+        addShape(
+          anchor(bx,by,bw,bh,blkRelH,0,dmlLine(bw,bh,"E00000",19050,false,true)),
+          `<v:line id="s${nextId()}" style="position:absolute;mso-position-horizontal-relative:page;mso-position-vertical-relative:page;flip:y;z-index:${z++}" from="${f(bx)}mm,${f(by)}mm" to="${f(bx+bw)}mm,${f(by+bh)}mm" strokecolor="#e00000" strokeweight="1.5pt"/>`
+        );
+        blkRelH+=10;
       }
     });
 
     // 4. お休み表示
     if(S.holidays[d]){
       const holTbl=`<w:tbl><w:tblPr><w:tblW w:w="${mmTw(lanesW)}" w:type="dxa"/>${nilBorders}<w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid><w:gridCol w:w="${mmTw(lanesW)}"/></w:tblGrid><w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="${mmTw(GH)}" w:hRule="exact"/></w:trPr><w:tc><w:tcPr><w:tcW w:w="${mmTw(lanesW)}" w:type="dxa"/>${nilCellBorders}<w:vAlign w:val="center"/></w:tcPr><w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr>${run("お休み",GOTHIC,160,true,"e33333")}</w:p></w:tc></w:tr></w:tbl>`;
-      addPict(`<v:rect id="${nextId()}" stroked="f" fillcolor="#ffffff" style="position:absolute;margin-left:${f(lanesLeft)}mm;margin-top:${f(gridTop)}mm;width:${f(lanesW)}mm;height:${f(GH)}mm;mso-position-horizontal-relative:page;mso-position-vertical-relative:page;z-index:${z++}"><v:fill opacity="0.72"/><v:textbox inset="0,0,0,0" style="mso-fit-shape-to-text:f"><w:txbxContent>${holTbl}${tinyP}</w:txbxContent></v:textbox></v:rect>`);
+      addShape(
+        anchor(lanesLeft,gridTop,lanesW,GH,251690000,0,dmlBox(lanesW,GH,'<a:solidFill><a:srgbClr val="FFFFFF"><a:alpha val="72000"/></a:srgbClr></a:solidFill>','<a:ln><a:noFill/></a:ln>',holTbl+tinyP,"ctr")),
+        `<v:rect id="s${nextId()}" stroked="f" filled="t" fillcolor="#ffffff" style="position:absolute;margin-left:${f(lanesLeft)}mm;margin-top:${f(gridTop)}mm;width:${f(lanesW)}mm;height:${f(GH)}mm;mso-position-horizontal-relative:page;mso-position-vertical-relative:page;z-index:${z++}"><v:fill on="t" type="solid" color="#ffffff" opacity="0.72"/><v:textbox inset="0,0,0,0" style="mso-fit-shape-to-text:f"><w:txbxContent>${holTbl}${tinyP}</w:txbxContent></v:textbox></v:rect>`
+      );
     }
 
     const tailSect=pi<dates.length-1?sectProps:"";
     return `<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/><w:szCs w:val="2"/></w:rPr>${tailSect}</w:pPr>${picts}</w:p>`;
   })).join("");
 
-  const contentTypes=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>`;
+  const contentTypes=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/></Types>`;
   const rootRels=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`;
-  const docRels=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`;
-  const stylesXml=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="${GOTHIC}" w:eastAsia="${GOTHIC}" w:hAnsi="${GOTHIC}" w:cs="${GOTHIC}"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>`;
-  const docXml=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w10="urn:schemas-microsoft-com:office:word"><w:body>${pagesXml}${sectProps}</w:body></w:document>`;
+  const docRels=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/></Relationships>`;
+  const stylesXml=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="${GOTHIC}" w:eastAsia="${GOTHIC}" w:hAnsi="${GOTHIC}" w:cs="${GOTHIC}" w:hint="eastAsia"/><w:sz w:val="20"/><w:szCs w:val="20"/><w:lang w:val="ja-JP" w:eastAsia="ja-JP"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>`;
+  const settingsXml=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat><w:themeFontLang w:val="en-US" w:eastAsia="ja-JP"/></w:settings>`;
+  const docXml=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w10="urn:schemas-microsoft-com:office:word"><w:body>${pagesXml}${sectProps}</w:body></w:document>`;
 
   return makeZip([
     {name:"[Content_Types].xml",data:contentTypes},
     {name:"_rels/.rels",data:rootRels},
     {name:"word/_rels/document.xml.rels",data:docRels},
     {name:"word/styles.xml",data:stylesXml},
+    {name:"word/settings.xml",data:settingsXml},
     {name:"word/document.xml",data:docXml}
   ]);
 }
