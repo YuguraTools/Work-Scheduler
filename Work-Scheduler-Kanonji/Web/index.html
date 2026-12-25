@@ -65,6 +65,10 @@ section{padding:14px}
 .blk .abs{position:absolute;inset:0;pointer-events:none;background:linear-gradient(to top right,transparent calc(50% - 2px),#e00 calc(50% - 2px),#e00 calc(50% + 2px),transparent calc(50% + 2px))}
 .blk .rzt{position:absolute;left:0;right:0;top:0;height:9px;cursor:ns-resize}
 .blk .rz{position:absolute;left:0;right:0;bottom:0;height:9px;cursor:ns-resize}
+/* スマホ：長さを変えるつまみ（コマの下の端） */
+#rzTip{position:fixed;z-index:9999;pointer-events:none;background:#0a6fa8;color:#fff;font-weight:700;font-size:18px;line-height:1.25;padding:6px 12px;border-radius:9px;text-align:center;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+#rzTip small{display:block;font-size:13px;font-weight:400}
+@media (pointer:coarse){ .blk .rz::after{content:"";position:absolute;left:22%;right:22%;bottom:0;height:4px;border-radius:3px;background:#0a9be0} body.ro .blk .rz::after{display:none} }
 .holiday{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:200px;font-weight:900;letter-spacing:.2em;color:#e33;background:rgba(255,255,255,.75);pointer-events:none;z-index:5}
 #ctxMenu{position:fixed;z-index:60;background:#fff;border:1px solid #bbb;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.2);padding:4px;min-width:200px}
 #ctxMenu button{display:block;width:100%;text-align:left;border:none;border-radius:5px;padding:8px 12px;background:#fff}
@@ -933,6 +937,8 @@ function sizeGrid(){
     if(all.length){
       from=Math.floor(Math.min(...all.map(o=>+o.start))/30)*30;
       to=Math.max(Math.ceil(Math.max(...all.map(o=>+o.start+ +o.dur))/30)*30,from+60);
+      // 端のコマも動かしたり延ばしたりできるよう、前後に30分ずつ空けておく（表示設定の時間帯の中だけ）
+      from=Math.max(from-30,VIEW.from*60); to=Math.min(to+30,VIEW.to*60);
     }
     VIEW={d:cur,from:from/60,to:to/60};
     LANES_SHOWN=Math.min(lanesFor(cur),Math.max(used,6));
@@ -1027,6 +1033,23 @@ function renderShift(){
 // ---------- ドラッグ操作 ----------
 let drag=null, lastTouch=0;
 function rzMode(t){ return t.classList.contains("rz")?"resize":t.classList.contains("rzt")?"resizeTop":null }
+// スマホ：指でつかみやすいよう、コマの下の端・上の端は広めに「長さを変える」ところにする
+function touchRz(b,y){
+  const r=b.getBoundingClientRect();
+  if(r.bottom-y<=Math.min(28,r.height*0.35)) return "resize";
+  if(y-r.top<=Math.min(16,r.height*0.2)) return "resizeTop";
+  return null;
+}
+// 長さを変えている間、時刻と長さを指の上に出す
+function rzLabel(x,y){
+  let el=document.getElementById("rzTip");
+  if(!drag||!drag.touch||drag.mode==="move"){ if(el) el.remove(); return; }
+  if(!el){ el=document.createElement("div"); el.id="rzTip"; document.body.appendChild(el); }
+  const st=drag.nStart??drag.start, du=drag.nDur??drag.dur, add=du-drag.dur;
+  el.innerHTML=`${t24(st)}〜${t24(st+du)}<small>${du}分${add?`（${add>0?"＋":"−"}${Math.abs(add)}分）`:""}</small>`;
+  el.style.left=Math.max(4,Math.min(window.innerWidth-el.offsetWidth-4,x-el.offsetWidth/2))+"px";
+  el.style.top=Math.max(4,y-el.offsetHeight-44)+"px";
+}
 function startDrag(l,b,x,y,onRz){
   const r0=b.getBoundingClientRect();
   const d={l,b,sx:x,sy:y,ox:x-r0.left,oy:y-r0.top,mode:onRz||"move",start:l.start,lane:l.lane,dur:l.dur,moved:false};
@@ -1037,7 +1060,8 @@ function startDrag(l,b,x,y,onRz){
 }
 function moveDrag(dx,dy){
   drag.moved=true; drag.b.classList.add("dragging");
-  const c=viewCfg(cur), from=c.from*60, to=c.to*60;
+  // 下へは、いま見えている表の終わりより先（表示設定の終わりの時刻）まで動かせる。表もそこまで伸ばす
+  const c=viewCfg(cur), from=c.from*60, to=Math.max(c.to,fullRange(cur).to)*60;
   const dm=Math.round(dy/PPM/5)*5;
   if(drag.group){
     const g=drag.group, last=LANES_SHOWN-1;
@@ -1060,9 +1084,11 @@ function moveDrag(dx,dy){
     drag.nDur=Math.max(10,Math.min(to-drag.start,drag.dur+dm));
     drag.b.style.height=drag.nDur*PPM+"px";
   }
+  const lanes=document.getElementById("lanes"), end=Math.max(...(drag.group||[drag]).map(o=>(o.nStart??o.start)+(o.nDur??o.dur)));
+  if(lanes&&(end-from)*PPM>lanes.offsetHeight) lanes.style.height=(end-from)*PPM+"px";
 }
 function endDrag(){
-  const d=drag; drag=null; if(!d) return;
+  const d=drag; drag=null; rzLabel(); if(!d) return;
   if(!d.moved){ d.b.classList.remove("dragging"); if(gsel.size){ gsel.clear(); renderShift(); } openEdit(d.l); return; }
   if(d.group){ d.group.forEach(o=>applyChange(o.l,{start:o.nStart??o.start,lane:o.nLane??o.lane})); }
   else if(d.mode==="move") applyChange(d.l,{start:d.nStart??d.start,lane:d.nLane??d.lane});
@@ -1121,20 +1147,20 @@ grid.addEventListener("pointermove",e=>{
 });
 grid.addEventListener("pointerup",e=>{ if(marq) endMarquee(); else if(drag&&!drag.touch&&!drag.carry) endDrag(); });
 grid.addEventListener("pointercancel",()=>{ if(marq) endMarquee(); });
-// スマホ：コマを長押し（約0.4秒）でつかんで動かす。すぐ指を動かすと普通のスクロール
+// スマホ：コマを長押し（約0.4秒）でつかんで動かす。下の端・上の端を押さえる（約0.25秒）と、長さを変える。すぐ指を動かすと普通のスクロール
 let tPend=null;
 grid.addEventListener("touchstart",e=>{
   lastTouch=Date.now();
   const b=e.target.closest(".blk"); if(!b||!canWrite||e.touches.length>1) return;
   const l=S.lessons.find(x=>x.id===b.dataset.id); if(!l) return;
   const t=e.touches[0];
-  const onRz=rzMode(e.target);
+  const onRz=touchRz(b,t.clientY);
   tPend={l,b,x:t.clientX,y:t.clientY,onRz,time:Date.now(),timer:setTimeout(()=>{
     if(!tPend) return;
-    drag=startDrag(tPend.l,tPend.b,tPend.x,tPend.y,tPend.onRz); drag.touch=true;
+    drag=startDrag(tPend.l,tPend.b,tPend.x,tPend.y,tPend.onRz); drag.touch=true; rzLabel(tPend.x,tPend.y);
     tPend.b.classList.add("dragging"); try{ navigator.vibrate&&navigator.vibrate(25); }catch(_){}
     tPend=null;
-  },400)};
+  },onRz?250:400)};
 },{passive:true});
 document.addEventListener("touchmove",e=>{
   const t=e.touches[0];
@@ -1145,7 +1171,7 @@ document.addEventListener("touchmove",e=>{
     const dx=t.clientX-drag.sx, dy=t.clientY-drag.sy;
     if(!(drag.moved||Math.abs(dx)>3||Math.abs(dy)>3)) return;
     if(outOfGrid(t.clientX,t.clientY)){ enterCarry(t.clientX,t.clientY); return; }
-    moveDrag(dx,dy);
+    moveDrag(dx,dy); rzLabel(t.clientX,t.clientY);
   }
 },{passive:false});
 document.addEventListener("touchend",e=>{
@@ -1153,7 +1179,7 @@ document.addEventListener("touchend",e=>{
   if(tPend){ const p=tPend; clearTimeout(p.timer); tPend=null; if(Date.now()-p.time<400){ e.preventDefault(); openEdit(p.l); } return; }
   if(drag&&drag.touch){ e.preventDefault(); if(drag.carry){ const t=e.changedTouches[0]; carryEnd(t.clientX,t.clientY); } else endDrag(); }
 },{passive:false});
-document.addEventListener("touchcancel",()=>{ if(tPend){ clearTimeout(tPend.timer); tPend=null; } if(drag&&drag.touch){ if(drag.carry) carryAbort(); else { drag=null; renderShift(); } } });
+document.addEventListener("touchcancel",()=>{ if(tPend){ clearTimeout(tPend.timer); tPend=null; } if(drag&&drag.touch){ if(drag.carry) carryAbort(); else { drag=null; rzLabel(); renderShift(); } } });
 
 // ---------- コマをカレンダーの日付へ運ぶ ----------
 // コマをシフト表の外（右のカレンダーなど）までドラッグすると「運ぶ」状態になる。
