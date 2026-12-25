@@ -65,6 +65,15 @@ section{padding:14px}
 .blk .abs{position:absolute;inset:0;pointer-events:none;background:linear-gradient(to top right,transparent calc(50% - 2px),#e00 calc(50% - 2px),#e00 calc(50% + 2px),transparent calc(50% + 2px))}
 .blk .rzt{position:absolute;left:0;right:0;top:0;height:9px;cursor:ns-resize}
 .blk .rz{position:absolute;left:0;right:0;bottom:0;height:9px;cursor:ns-resize}
+/* スマホ：コマを軽く押したときのメニュー（画面の下に出す） */
+#tapDlg{width:100%;max-width:520px;margin:auto auto 0;border-radius:16px 16px 0 0;padding:12px 14px calc(16px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto}
+#tapDlg button{touch-action:manipulation;min-height:44px;font-size:15px}
+.tpHead{display:flex;align-items:center;justify-content:space-between;gap:8px}.tpHead h3{margin:0;font-size:19px}.tpHead small{font-size:13px;font-weight:400;color:#555}
+#tpClose{min-width:44px;border:0}
+.tpTime{text-align:center;font-size:26px;font-weight:700;margin:4px 0 8px}.tpTime small{display:block;font-size:13px;font-weight:400;color:#555}.tpTime.ch{color:#0a6fa8}
+.tpRow{display:grid;grid-template-columns:3em 1fr 1fr 4em 1fr 1fr;gap:6px;align-items:center;margin-bottom:8px}.tpRow span{font-size:13px;color:#555}.tpRow b{text-align:center;font-size:17px}.tpRow button{padding:4px 0}
+#tpOk{width:100%;margin:2px 0 12px}
+.tpMenu{display:grid;grid-template-columns:1fr 1fr;gap:8px;border-top:1px solid #dde3e8;padding-top:12px}.tpMenu button{white-space:normal;text-align:left;padding:6px 10px;line-height:1.3}
 /* スマホ：長さを変えるつまみ（コマの下の端） */
 #rzTip{position:fixed;z-index:9999;pointer-events:none;background:#0a6fa8;color:#fff;font-weight:700;font-size:18px;line-height:1.25;padding:6px 12px;border-radius:9px;text-align:center;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.3)}
 #rzTip small{display:block;font-size:13px;font-weight:400}
@@ -1089,7 +1098,7 @@ function moveDrag(dx,dy){
 }
 function endDrag(){
   const d=drag; drag=null; rzLabel(); if(!d) return;
-  if(!d.moved){ d.b.classList.remove("dragging"); if(gsel.size){ gsel.clear(); renderShift(); } openEdit(d.l); return; }
+  if(!d.moved){ d.b.classList.remove("dragging"); if(gsel.size){ gsel.clear(); renderShift(); } if(d.touch) openTap(d.l); else openEdit(d.l); return; }
   if(d.group){ d.group.forEach(o=>applyChange(o.l,{start:o.nStart??o.start,lane:o.nLane??o.lane})); }
   else if(d.mode==="move") applyChange(d.l,{start:d.nStart??d.start,lane:d.nLane??d.lane});
   else if(d.mode==="resizeTop") applyChange(d.l,{start:d.nStart??d.start,dur:d.nDur??d.dur});
@@ -1176,7 +1185,7 @@ document.addEventListener("touchmove",e=>{
 },{passive:false});
 document.addEventListener("touchend",e=>{
   lastTouch=Date.now();
-  if(tPend){ const p=tPend; clearTimeout(p.timer); tPend=null; if(Date.now()-p.time<400){ e.preventDefault(); openEdit(p.l); } return; }
+  if(tPend){ const p=tPend; clearTimeout(p.timer); tPend=null; if(Date.now()-p.time<400){ e.preventDefault(); openTap(p.l); } return; }
   if(drag&&drag.touch){ e.preventDefault(); if(drag.carry){ const t=e.changedTouches[0]; carryEnd(t.clientX,t.clientY); } else endDrag(); }
 },{passive:false});
 document.addEventListener("touchcancel",()=>{ if(tPend){ clearTimeout(tPend.timer); tPend=null; } if(drag&&drag.touch){ if(drag.carry) carryAbort(); else { drag=null; rzLabel(); renderShift(); } } });
@@ -1309,8 +1318,9 @@ function updateClipBar(){
   const bar=document.getElementById("clipBar"); const srcs=clipSrcs(), l=srcs[0];
   if(!l){ clip=null; bar.hidden=true; return; }
   bar.hidden=false;
+  const how=window.matchMedia("(pointer:coarse)").matches?"「この日に貼り付け」を押す":"右クリック→「ここに貼り付け」";
   if(srcs.length>1){ document.getElementById("clipInfo").textContent=`${clip.mode==="cut"?"✂ 切り取り中":"📄 コピー中"}：${srcs.length}コマ。貼り付けたい日を開いて、右クリック→「ここに貼り付け」`; return; }
-  document.getElementById("clipInfo").textContent=clip.mode==="cut"?`✂ ${l.student}（${dShort(l.date)} ${t24(l.start)}〜）を切り取り中：貼り付けたい日を開いて、右クリック→「ここに貼り付け」`:`📄 ${l.student} をコピー中：追加したい日を開いて、右クリック→「ここに貼り付け」`;
+  document.getElementById("clipInfo").textContent=clip.mode==="cut"?`✂ ${l.student}（${dShort(l.date)} ${t24(l.start)}〜）を切り取り中：貼り付けたい日を開いて、${how}`:`📄 ${l.student} をコピー中：追加したい日を開いて、${how}`;
 }
 function posFromEvent(e){
   const lanes=document.getElementById("lanes"), r=lanes.getBoundingClientRect(), c=viewCfg(cur);
@@ -1337,6 +1347,18 @@ function pasteAt(date,start,lane){
   if(!isWork(date)) S.extra[date]=1;
   S.filled[date]=1; save(); renderShift();
 }
+// コマ1つへの操作（右クリックのメニューと、スマホで軽く押したときのメニューで共通。pc はパソコンだけに出す）
+function lessonMenu(l){
+  return [
+    {label:l.absent?"欠席を取り消す":"🚫 欠席（赤い斜線）",fn:()=>{ l.absent=!l.absent; if(!l.absent) clearEncho(l); save(); renderShift(); }},
+    ...(l.absent?[{label:enchoDone(l)?"⏱ 延長での振替をやり直す":"⏱ 延長で振替",fn:()=>openEncho(l)}]:[]),
+    ...(l.absent&&enchoDone(l)?[{label:"⏱ 延長での振替を取り消す（振替未設定に戻す）",fn:()=>{ clearEncho(l); save(); renderShift(); }}]:[]),
+    {label:"✂ 切り取り（振替する）",fn:()=>setClip("cut",l)},
+    {label:"📄 コピー（追加授業）",fn:()=>setClip("copy",l)},
+    ...(l.orig?[{label:"↩ 変更前に戻す",fn:()=>revertLesson(l)}]:[]),
+    {label:"🗑 削除",fn:async()=>{ if(!await ask(`${l.student} のコマを削除しますか？`)) return; S.lessons=S.lessons.filter(x=>x!==l); save(); renderShift(); }},
+  ];
+}
 grid.addEventListener("contextmenu",e=>{
   if(!canWrite) return;
   e.preventDefault();
@@ -1356,15 +1378,7 @@ grid.addEventListener("contextmenu",e=>{
       ]);
       return;
     }
-    showMenu(e.clientX,e.clientY,[
-      {label:l.absent?"欠席を取り消す":"🚫 欠席（赤い斜線）",fn:()=>{ l.absent=!l.absent; if(!l.absent) clearEncho(l); save(); renderShift(); }},
-      ...(l.absent?[{label:enchoDone(l)?"⏱ 延長での振替をやり直す":"⏱ 延長で振替",fn:()=>openEncho(l)}]:[]),
-      ...(l.absent&&enchoDone(l)?[{label:"⏱ 延長での振替を取り消す（振替未設定に戻す）",fn:()=>{ clearEncho(l); save(); renderShift(); }}]:[]),
-      {label:"✂ 切り取り（振替する）",fn:()=>setClip("cut",l)},
-      {label:"📄 コピー（追加授業）",fn:()=>setClip("copy",l)},
-      ...(l.orig?[{label:"↩ 変更前に戻す",fn:()=>revertLesson(l)}]:[]),
-      {label:"🗑 削除",fn:async()=>{ if(!await ask(`${l.student} のコマを削除しますか？`)) return; S.lessons=S.lessons.filter(x=>x!==l); save(); renderShift(); }},
-    ]);
+    showMenu(e.clientX,e.clientY,lessonMenu(l));
     return;
   }
   const gh=e.target.closest(".ghost");
@@ -1399,6 +1413,49 @@ grid.addEventListener("dblclick",e=>{
   const lane=Math.max(0,Math.min(LANES_SHOWN-1,Math.floor((e.clientX-r.left-(LANEW<100?10:20))/LANEW)));
   const start=c.from*60+Math.floor((e.clientY-r.top)/PPM/30)*30;
   openEdit(null,{lane,start});
+});
+
+// ---------- スマホ：コマを軽く押したときのメニュー ----------
+// 時間の変更（ボタン）と、パソコンの右クリックと同じ操作をまとめて出す
+// 指で開いたときは、先頭の選択欄（講師など）が勝手に開かないよう、見出しに合わせておく
+function noAutoPick(h){ if(Date.now()-lastTouch<1500){ h.tabIndex=-1; h.setAttribute("autofocus",""); h.style.outline="none"; } else h.removeAttribute("autofocus"); }
+document.body.insertAdjacentHTML("beforeend",`<dialog id="tapDlg">
+  <div class="tpHead"><h3 id="tpTitle"></h3><button id="tpClose" aria-label="閉じる">✕</button></div>
+  <div id="tpTime" class="tpTime"></div>
+  <div class="tpRow"><span>始まり</span><button data-s="-10">−10</button><button data-s="-5">−5</button><b id="tpS"></b><button data-s="5">＋5</button><button data-s="10">＋10</button></div>
+  <div class="tpRow"><span>長さ</span><button data-d="-30">−30</button><button data-d="-10">−10</button><b id="tpD"></b><button data-d="10">＋10</button><button data-d="30">＋30</button></div>
+  <button id="tpOk" class="primary">この時間に変える</button>
+  <div id="tpMenu" class="tpMenu"></div>
+</dialog>`);
+const tapDlg=document.getElementById("tapDlg");
+let tap=null;
+function openTap(l){
+  tap={l,start:+l.start,dur:+l.dur};
+  document.getElementById("tpTitle").innerHTML=`${esc(l.student||"")} <small>${esc((l.school||"")+(l.grade||"")+(l.subject?" "+l.subject:""))}　担当 ${esc(l.teacher||"")}</small>`;
+  tap.items=[...lessonMenu(l).filter(x=>!x.pc)];
+  tap.items.splice(tap.items.length-1,0,{label:"✏️ 講師・生徒・教科を直す",fn:()=>openEdit(l)});
+  document.getElementById("tpMenu").innerHTML=tap.items.map((it,i)=>`<button data-i="${i}">${it.label}</button>`).join("");
+  drawTap(); noAutoPick(document.getElementById("tpTitle")); tapDlg.showModal();
+}
+function drawTap(){
+  const {l,start,dur}=tap, ch=start!==+l.start||dur!==+l.dur, add=dur-l.dur;
+  document.getElementById("tpTime").innerHTML=`${t24(start)}〜${t24(start+dur)}${ch?`<small>変更前 ${t24(+l.start)}〜${t24(+l.start+ +l.dur)}${add?`（${add>0?"＋":"−"}${Math.abs(add)}分）`:""}</small>`:""}`;
+  document.getElementById("tpTime").classList.toggle("ch",ch);
+  document.getElementById("tpS").textContent=t24(start); document.getElementById("tpD").textContent=dur+"分";
+  document.getElementById("tpOk").disabled=!ch;
+}
+tapDlg.addEventListener("click",e=>{
+  if(e.target===tapDlg){ tapDlg.close(); return; } // 外側を押したら閉じる
+  const b=e.target.closest("button"); if(!b||!tap) return;
+  const LO=Math.min(MIN_H*60,+tap.l.start), HI=Math.max(MAX_H*60,+tap.l.start+ +tap.l.dur);
+  if(b.dataset.s){ tap.start=Math.max(LO,Math.min(HI-tap.dur,tap.start+ +b.dataset.s)); drawTap(); }
+  else if(b.dataset.d){ tap.dur=Math.max(10,Math.min(HI-tap.start,tap.dur+ +b.dataset.d)); drawTap(); }
+  else if(b.dataset.i){ const it=tap.items[+b.dataset.i]; tapDlg.close(); it.fn(); }
+  else if(b.id==="tpOk"){
+    const l=S.lessons.find(x=>x.id===tap.l.id); tapDlg.close(); if(!l) return;
+    applyChange(l,{start:tap.start,dur:tap.dur,lane:freeLane(l.date,tap.start,tap.dur,+l.lane||0,l)}); renderShift();
+  }
+  else tapDlg.close();
 });
 
 // 日時が変わったら「変更前」を記録して灰色に
@@ -1450,6 +1507,7 @@ function openEdit(l,pre,fromGhost){
   document.querySelectorAll("#editDlg .tmRow").forEach(e=>e.style.display=l?"none":""); // 編集のときは、日付・時刻・時間はシフト表の操作で変える
   $("origInfo").innerHTML=l&&l.orig?`<div class="origbox">変更前：${dJ(l.orig.date)} ${t24(l.orig.start)}〜${t24(l.orig.start+l.orig.dur)}</div>`:"";
   $("dDelete").style.display=l?"":"none";
+  noAutoPick($("editTitle"));
   dlg.showModal();
 }
 ["fSchool","fGrade","fDate"].forEach(id=>$(id).addEventListener("change",()=>refreshStudentOptions()));
