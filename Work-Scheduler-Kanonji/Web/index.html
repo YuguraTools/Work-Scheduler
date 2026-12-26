@@ -342,6 +342,16 @@ body.carrying,body.carrying *{cursor:grabbing!important;user-select:none;-webkit
 @keyframes justMoved{0%,40%{box-shadow:0 0 0 5px #f39a1f}100%{box-shadow:0 0 0 0 rgba(243,154,31,0)}}
 #furiList .row{flex-wrap:wrap}#furiList .row .nm{flex:1 1 240px}#furiList .row button{white-space:nowrap}
 @media(max-width:700px){#furiList .row .nm{flex-basis:100%}}
+/* 先生へのお知らせ */
+.topBtns{gap:8px;flex-wrap:wrap}
+.oshiBox{border:2px solid #0a9be0;background:#eef8fe;border-radius:10px;padding:8px 12px;margin-bottom:10px;overflow-anchor:none}
+.oshiBox h3{margin:0 0 4px;color:#066a99;font-size:16px}
+.mbRow{display:flex;align-items:center;gap:10px;border-top:1px solid #b9e0f5;padding:8px 0}
+.mbMain{flex:1;min-width:0}.mbText{white-space:pre-wrap;word-break:break-word;font-size:15px}.mbMain small{font-size:12px;color:#666}
+.mbEdit{min-height:40px}
+#oshiDlg textarea{width:100%;font:inherit;font-size:16px;padding:8px;border:1px solid #bbb;border-radius:6px;color:#111;background:#fff}
+.mbScope{display:flex;flex-direction:column;margin:6px 0}.mbScope label{display:flex;align-items:center;gap:8px;min-height:36px}
+@media print{.oshiBox,#oshiNew{display:none!important}}
 </style>
 </head>
 <body>
@@ -595,7 +605,7 @@ const MON_REG=[];
 const CLOUD = false; // ダウンロード版（このパソコンのブラウザに保存）
 let canWrite = true;
 let DB = null;
-function emptyS(){ return {settings:{workdays:[1,2,3,4,5,6],lanes:12,from:17,to:22,fmt:"24",hon:"さん",closing:"",reason:"個別指導時間の変更です",lineHead:"",lineFoot:"",teachers:[],termDays:11,termAfter:2},days:{},lessons:[],regular:{},filled:{},holidays:{},extra:{}} }
+function emptyS(){ return {settings:{workdays:[1,2,3,4,5,6],lanes:12,from:17,to:22,fmt:"24",hon:"さん",closing:"",reason:"個別指導時間の変更です",lineHead:"",lineFoot:"",teachers:[],termDays:11,termAfter:2},notices:[],days:{},lessons:[],regular:{},filled:{},holidays:{},extra:{}} }
 function normalize(){
   const d=emptyS();
   S.settings={...d.settings,...(S.settings||{})};
@@ -683,7 +693,7 @@ function say(msg){ return ask(msg,true); }
 
 // ---------- クラウド保存（claude.ai 上のデータ） ----------
 function toDocs(st){
-  const docs={"app/config":{settings:st.settings,regular:st.regular,regularCfg:st.regularCfg||{},regularSince:st.regularSince||{},lineNames:st.lineNames||{}}};
+  const docs={"app/config":{settings:st.settings,regular:st.regular,regularCfg:st.regularCfg||{},regularSince:st.regularSince||{},lineNames:st.lineNames||{},notices:st.notices||[]}};
   const dates=new Set([...st.lessons.map(l=>l.date),...Object.keys(st.days),...Object.keys(st.filled),...Object.keys(st.holidays),...Object.keys(st.extra)]);
   for(const d of dates){
     if(!/^\d{4}-\d{2}-\d{2}$/.test(d)) continue;
@@ -693,7 +703,7 @@ function toDocs(st){
 }
 function fromDocs(cfg,dayDocs){
   const st=emptyS();
-  if(cfg){ st.settings={...st.settings,...(cfg.settings||{})}; st.regular=cfg.regular||{}; st.regularCfg=cfg.regularCfg||{}; st.regularSince=cfg.regularSince||{}; st.lineNames=cfg.lineNames||{}; }
+  if(cfg){ st.settings={...st.settings,...(cfg.settings||{})}; st.regular=cfg.regular||{}; st.regularCfg=cfg.regularCfg||{}; st.regularSince=cfg.regularSince||{}; st.lineNames=cfg.lineNames||{}; st.notices=cfg.notices||[]; }
   for(const [d,b] of Object.entries(dayDocs)){
     (b.lessons||[]).forEach(l=>st.lessons.push({...l,date:d}));
     if(b.cfg) st.days[d]=b.cfg; if(b.filled) st.filled[d]=1; if(b.holiday) st.holidays[d]=1; if(b.extra) st.extra[d]=1;
@@ -1004,6 +1014,58 @@ document.getElementById("schoolFilter").addEventListener("click",e=>{
   else if(c){ const n=c.dataset.s; schoolFilter.has(n)?schoolFilter.delete(n):schoolFilter.add(n); renderShift(); }
   else if(a){ schoolFilter.clear(); renderShift(); }
 });
+// ---------- 先生へのお知らせ ----------
+// 教室長が書いた連絡事項を、シフト表の一番上に出す。
+// シフトと同じデータ（notices）に保存するので、「戻る」と「ファイルに保存」の対象。
+// date が null のものは消すまで毎日出る。日付があるものは、その日のシフト表を開いたときだけ出る。
+function noticeStamp(t){ const d=new Date(t); return (d.getMonth()+1)+"/"+d.getDate()+" "+d.getHours()+":"+String(d.getMinutes()).padStart(2,"0"); }
+const noticesOn=d=>(S.notices||[]).filter(n=>!n.date||n.date===d);
+function renderNoticeBox(){
+  const el=document.getElementById("oshiBox"); if(!el) return;
+  const rs=noticesOn(cur);
+  el.hidden=!rs.length;
+  el.innerHTML=rs.length?`<h3>📢 先生へのお知らせ</h3>`+rs.map(n=>`<div class="mbRow"><div class="mbMain"><div class="mbText">${esc(n.text)}</div><small>${n.date?esc(dShort(n.date))+"のお知らせ・":""}${noticeStamp(n.at)} 記入</small></div>${canWrite?`<button class="mbEdit" data-id="${esc(n.id)}">直す</button>`:""}</div>`).join(""):"";
+}
+document.body.insertAdjacentHTML("beforeend",`<dialog id="oshiDlg" style="width:min(520px,96vw)">
+  <h3 style="margin:0 0 8px">📢 先生へのお知らせ</h3>
+  <textarea id="oshiText" rows="5" placeholder="例：1月の予定表を机に置いています。帰る前に確認してください。"></textarea>
+  <div class="mbScope"><label><input type="radio" name="oshiScope" value="all"> 消すまで毎日出す</label><label><input type="radio" name="oshiScope" value="day"> <span id="oshiDayLabel"></span></label></div>
+  <div class="dlgbtns"><div><button id="oshiDel" class="danger">消す</button></div><div><button id="oshiCancel">閉じる</button><button id="oshiSave" class="primary">保存</button></div></div>
+</dialog>`);
+let oshiId=null, oshiDay="";
+function openNotice(id){
+  if(!canWrite) return;
+  const n=(S.notices||[]).find(x=>x.id===id), $$=i=>document.getElementById(i);
+  oshiId=n?n.id:null; oshiDay=(n&&n.date)||cur;
+  $$("oshiText").value=n?n.text:"";
+  $$("oshiDayLabel").textContent=dShort(oshiDay)+"の日だけ出す";
+  document.querySelector(`#oshiDlg input[value="${n&&n.date?"day":"all"}"]`).checked=true;
+  $$("oshiDel").hidden=!n;
+  $$("oshiDlg").showModal();
+}
+document.getElementById("oshiSave").onclick=()=>{
+  if(!canWrite) return;
+  const text=document.getElementById("oshiText").value.trim();
+  if(!text) return say("お知らせの内容を書いてください。");
+  const date=document.querySelector("#oshiDlg input[name=oshiScope]:checked").value==="day"?oshiDay:null;
+  const n={id:oshiId||uid(),text,date,at:Date.now()};
+  const list=S.notices||[];
+  S.notices=list.some(x=>x.id===n.id)?list.map(x=>x.id===n.id?n:x):[...list,n];
+  document.getElementById("oshiDlg").close(); save(); renderShift();
+};
+document.getElementById("oshiDel").onclick=async()=>{
+  const id=oshiId; if(!canWrite||!id) return;
+  if(!await ask("このお知らせを消しますか？")) return;
+  S.notices=(S.notices||[]).filter(x=>x.id!==id);
+  document.getElementById("oshiDlg").close(); save(); renderShift();
+};
+document.getElementById("oshiCancel").onclick=()=>document.getElementById("oshiDlg").close();
+document.getElementById("printBtn").insertAdjacentHTML("beforebegin",'<button id="oshiNew" class="ed">📢 先生へのお知らせを書く</button>');
+document.getElementById("printBtn").parentElement.classList.add("topBtns");
+document.getElementById("oshiNew").onclick=()=>openNotice(null);
+document.querySelector("#tab-shift .sheet").insertAdjacentHTML("afterbegin",'<div id="oshiBox" class="oshiBox" hidden></div>');
+document.getElementById("oshiBox").addEventListener("click",e=>{ const b=e.target.closest(".mbEdit"); if(b) openNotice(b.dataset.id); });
+
 function renderShift(){
   autoFill(cur); syncDayGrades(cur); updateBadge(); sizeGrid();
   renderTitle(document.getElementById("titleBox"),cur);
@@ -1013,7 +1075,7 @@ function renderShift(){
   document.getElementById("toH").value=c.to;
   if(gselDate!==cur){ gsel.clear(); gselDate=cur; }
   renderSchoolFilter();
-  const gh=gridHTML(cur); grid.innerHTML=gh.html; updateClipBar(); renderCal();
+  const gh=gridHTML(cur); grid.innerHTML=gh.html; updateClipBar(); renderCal(); renderNoticeBox();
   const dw=document.getElementById("dupWarn");
   dw.hidden=!gh.dups.length;
   dw.innerHTML=gh.dups.length?"⚠ 同じ生徒のコマの時間が重なっています："+gh.dups.map(o=>`${esc(o.a.student)}（${t24(o.s)}〜${t24(o.e)}）`).join("、"):"";
