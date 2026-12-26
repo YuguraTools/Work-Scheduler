@@ -1023,9 +1023,11 @@ document.getElementById("schoolFilter").addEventListener("click",e=>{
 // date が null のものは消すまで毎日出る。日付があるものは、その日のシフト表を開いたときだけ出る。
 function noticeStamp(t){ const d=new Date(t); return (d.getMonth()+1)+"/"+d.getDate()+" "+d.getHours()+":"+String(d.getMinutes()).padStart(2,"0"); }
 const noticesOn=d=>(S.notices||[]).filter(n=>!n.date||n.date===d);
-// 名前のボタン。読んだ先生が自分の名前を押す（文面を直すと押し直し）
+// 名前のボタン。表示中の日にシフトに入っている先生が、自分の名前を押す（文面を直すと押し直し）
 function seenRow(n){
-  const ts=(S.teachers||[]).map(t=>(t.name||"").trim()).filter(Boolean);
+  // 表示中の日にコマ（欠席を除く）がある先生だけ。並びは登録順
+  const order=(S.teachers||[]).map(t=>(t.name||"").trim()), at_=t=>{ const k=order.indexOf(t); return k<0?order.length:k; };
+  const ts=[...new Set(S.lessons.filter(l=>l.date===cur&&!l.absent).map(l=>(l.teacher||"").trim()))].filter(Boolean).sort((a,b)=>at_(a)-at_(b));
   if(!ts.length) return "";
   return `<div class="mbSeen"><span>✓ 見ました（自分の名前を押す）</span>`+ts.map(t=>{ const at=(n.seen||{})[t];
     return `<button class="mbWho${at?" on":""}" data-id="${esc(n.id)}" data-who="${esc(t)}">${at?"✓ ":""}${esc(t)}${at?` <small>${noticeStamp(at)}</small>`:""}</button>`; }).join("")+`</div>`;
