@@ -349,6 +349,9 @@ body.carrying,body.carrying *{cursor:grabbing!important;user-select:none;-webkit
 .mbRow{display:flex;align-items:center;gap:10px;border-top:1px solid #b9e0f5;padding:8px 0}
 .mbMain{flex:1;min-width:0}.mbText{white-space:pre-wrap;word-break:break-word;font-size:15px}.mbMain small{font-size:12px;color:#666}
 .mbEdit{min-height:40px}
+.mbRow{align-items:flex-start}
+.mbSeen{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px;font-size:13px;color:#555}.mbSeen>span{flex-basis:100%}
+.mbWho{min-height:40px;min-width:72px}.mbWho.on{background:#e3f6e5;border-color:#4a9d5b;color:#1d6b30;font-weight:700}
 #oshiDlg textarea{width:100%;font:inherit;font-size:16px;padding:8px;border:1px solid #bbb;border-radius:6px;color:#111;background:#fff}
 .mbScope{display:flex;flex-direction:column;margin:6px 0}.mbScope label{display:flex;align-items:center;gap:8px;min-height:36px}
 @media print{.oshiBox,#oshiNew{display:none!important}}
@@ -1020,11 +1023,27 @@ document.getElementById("schoolFilter").addEventListener("click",e=>{
 // date が null のものは消すまで毎日出る。日付があるものは、その日のシフト表を開いたときだけ出る。
 function noticeStamp(t){ const d=new Date(t); return (d.getMonth()+1)+"/"+d.getDate()+" "+d.getHours()+":"+String(d.getMinutes()).padStart(2,"0"); }
 const noticesOn=d=>(S.notices||[]).filter(n=>!n.date||n.date===d);
+// 名前のボタン。読んだ先生が自分の名前を押す（文面を直すと押し直し）
+function seenRow(n){
+  const ts=(S.teachers||[]).map(t=>(t.name||"").trim()).filter(Boolean);
+  if(!ts.length) return "";
+  return `<div class="mbSeen"><span>✓ 見ました（自分の名前を押す）</span>`+ts.map(t=>{ const at=(n.seen||{})[t];
+    return `<button class="mbWho${at?" on":""}" data-id="${esc(n.id)}" data-who="${esc(t)}">${at?"✓ ":""}${esc(t)}${at?` <small>${noticeStamp(at)}</small>`:""}</button>`; }).join("")+`</div>`;
+}
+async function toggleSeen(noticeId,who){
+  const find=()=>(S.notices||[]).find(x=>x.id===noticeId);
+  if(!find()) return;
+  const on=!!(find().seen||{})[who];
+  if(on&&!await ask(`${who}先生の「見ました」を取り消しますか？`)) return;
+  const n=find(), seen={...(n.seen||{})}; if(on) delete seen[who]; else seen[who]=Date.now();
+  S.notices=S.notices.map(x=>x.id===noticeId?{...x,seen}:x);
+  save(); renderNoticeBox();
+}
 function renderNoticeBox(){
   const el=document.getElementById("oshiBox"); if(!el) return;
   const rs=noticesOn(cur);
   el.hidden=!rs.length;
-  el.innerHTML=rs.length?`<h3>📢 先生へのお知らせ</h3>`+rs.map(n=>`<div class="mbRow"><div class="mbMain"><div class="mbText">${esc(n.text)}</div><small>${n.date?esc(dShort(n.date))+"のお知らせ・":""}${noticeStamp(n.at)} 記入</small></div>${canWrite?`<button class="mbEdit" data-id="${esc(n.id)}">直す</button>`:""}</div>`).join(""):"";
+  el.innerHTML=rs.length?`<h3>📢 先生へのお知らせ</h3>`+rs.map(n=>`<div class="mbRow"><div class="mbMain"><div class="mbText">${esc(n.text)}</div><small>${n.date?esc(dShort(n.date))+"のお知らせ・":""}${noticeStamp(n.at)} 記入</small>${seenRow(n)}</div>${canWrite?`<button class="mbEdit" data-id="${esc(n.id)}">直す</button>`:""}</div>`).join(""):"";
 }
 document.body.insertAdjacentHTML("beforeend",`<dialog id="oshiDlg" style="width:min(520px,96vw)">
   <h3 style="margin:0 0 8px">📢 先生へのお知らせ</h3>
@@ -1048,7 +1067,8 @@ document.getElementById("oshiSave").onclick=()=>{
   const text=document.getElementById("oshiText").value.trim();
   if(!text) return say("お知らせの内容を書いてください。");
   const date=document.querySelector("#oshiDlg input[name=oshiScope]:checked").value==="day"?oshiDay:null;
-  const n={id:oshiId||uid(),text,date,at:Date.now()};
+  const old=(S.notices||[]).find(x=>x.id===oshiId), same=!!old&&old.text===text;
+  const n={id:oshiId||uid(),text,date,at:same?old.at:Date.now(),seen:same?old.seen||{}:{}};
   const list=S.notices||[];
   S.notices=list.some(x=>x.id===n.id)?list.map(x=>x.id===n.id?n:x):[...list,n];
   document.getElementById("oshiDlg").close(); save(); renderShift();
@@ -1064,7 +1084,8 @@ document.getElementById("printBtn").insertAdjacentHTML("beforebegin",'<button id
 document.getElementById("printBtn").parentElement.classList.add("topBtns");
 document.getElementById("oshiNew").onclick=()=>openNotice(null);
 document.querySelector("#tab-shift .sheet").insertAdjacentHTML("afterbegin",'<div id="oshiBox" class="oshiBox" hidden></div>');
-document.getElementById("oshiBox").addEventListener("click",e=>{ const b=e.target.closest(".mbEdit"); if(b) openNotice(b.dataset.id); });
+document.getElementById("oshiBox").addEventListener("click",e=>{ const w=e.target.closest(".mbWho"); if(w){ toggleSeen(w.dataset.id,w.dataset.who); return; }
+  const b=e.target.closest(".mbEdit"); if(b) openNotice(b.dataset.id); });
 
 function renderShift(){
   autoFill(cur); syncDayGrades(cur); updateBadge(); sizeGrid();
